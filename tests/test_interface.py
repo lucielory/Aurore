@@ -151,6 +151,32 @@ def test_un_lien_impose_sa_vue_et_son_dossier(profil):
     assert "Tom" not in " ".join(texte.value for texte in page.markdown)
 
 
+def test_le_prestataire_technique_voit_le_materiel_sans_la_facturation():
+    nouvelle_page().run()
+    dossier = next(
+        dossier for dossier in lister() if dossier["noms"] == "Claire Dubois"
+    )
+    carnet = Carnet(
+        Annuaire(emplacement_annuaire()),
+        emplacement(dossier["id"], NOM_SELECTION)
+    )
+    studio = next(
+        prestataire for prestataire in carnet.prestataires
+        if prestataire["nom"] == "Studio Lumen"
+    )
+    jeton = LiensAcces(emplacement_acces()).creer(
+        PRESTATAIRE, dossier["id"], studio["id"]
+    )
+    page = AppTest.from_file(APP, default_timeout=60)
+    page.query_params["acces"] = jeton
+    page.run()
+    textes = " ".join(texte.value for texte in page.markdown)
+
+    assert not page.exception
+    assert "Matériel technique" in textes and "micros sans fil" in textes
+    assert "bon de commande" not in textes
+
+
 def test_modifier_la_fiche_est_enregistre():
     page, dossier_id = ecran_du_mariage(onglet="fiche")
     page.run()
@@ -159,6 +185,67 @@ def test_modifier_la_fiche_est_enregistre():
 
     assert not page.exception
     assert charger_donnees(emplacement(dossier_id, "event_data"), {})["lieu"] == "Domaine des Lys"
+
+
+def photo_publiable(dossier_id):
+    remplir(dossier_id)
+    galerie = Galerie(
+        emplacement(dossier_id, "galerie_data"), chemin(dossier_id, "galerie")
+    )
+    photo = galerie.photos[0]
+    galerie.modifier(photo["id"], legende="Une table fleurie 🌿")
+
+    return galerie, photo["id"]
+
+
+def test_publication_instagram_apres_confirmation(monkeypatch):
+    from metier.instagram import PublicationInstagram
+
+    publiees = []
+    monkeypatch.setenv("INSTAGRAM_TOKEN", "jeton")
+    monkeypatch.setenv("INSTAGRAM_USER_ID", "178")
+    monkeypatch.setenv("AURORE_URL_PUBLIQUE", "https://aurore.exemple.org")
+    monkeypatch.setattr(
+        PublicationInstagram, "publier",
+        lambda self, contenu, legende: publiees.append(legende) or {
+            "id": "1", "lien": "https://www.instagram.com/p/abc/"
+        }
+    )
+    page, dossier_id = ecran_du_mariage(
+        onglet="inspiration", section="instagram"
+    )
+    galerie, photo_id = photo_publiable(dossier_id)
+    page.run()
+
+    assert "Publiée" not in [bouton.label for bouton in page.button]
+
+    bouton(page, "Confirmer la publication").click().run()
+    galerie.charger()
+
+    assert not page.exception
+    assert publiees == ["Une table fleurie 🌿"]
+    assert galerie.trouver(photo_id)["publiee"]
+    assert galerie.trouver(photo_id)["lien_instagram"].endswith("/p/abc/")
+
+
+def test_sans_api_la_publication_reste_manuelle(monkeypatch):
+    monkeypatch.setattr("metier.instagram.load_dotenv", lambda: None)
+
+    for variable in ("INSTAGRAM_TOKEN", "INSTAGRAM_USER_ID",
+                     "AURORE_URL_PUBLIQUE"):
+        monkeypatch.delenv(variable, raising=False)
+
+    page, dossier_id = ecran_du_mariage(
+        onglet="inspiration", section="instagram"
+    )
+    galerie, photo_id = photo_publiable(dossier_id)
+    page.run()
+    bouton(page, "Publiée").click().run()
+    galerie.charger()
+
+    assert not page.exception
+    assert "Confirmer la publication" not in [b.label for b in page.button]
+    assert galerie.trouver(photo_id)["publiee"]
 
 
 def test_un_message_passe_par_toutes_les_validations():
@@ -338,3 +425,29 @@ def test_le_carnet_commun_montre_tous_les_prestataires_et_leurs_clients():
 
     assert page.session_state["dossier_actif"] == dossier_id
     assert page.session_state["onglets_organisateur"] == ONGLETS["prestataires"]
+
+
+def test_moodboard_cree_avec_ses_images(monkeypatch):
+    from metier.images import BanqueImages
+    from tests.test_images import FausseBanque, resultat
+
+    fausse = FausseBanque({
+        recherche: [resultat(debut), resultat(debut + 1, "Ben"), resultat(debut + 2, "Cy")]
+        for recherche, debut in (("boho arch", 1), ("flower bouquet", 4))
+    })
+    monkeypatch.setattr(BanqueImages, "lire_url", lambda self, url: fausse.lire_url(url))
+    monkeypatch.setattr(
+        AgentConversation, "suggerer_moodboard",
+        lambda self, donnees, elements: {"titre": "Bohème", "recherches_images": {"Décoration": ["boho arch"]}}
+    )
+    page, dossier_id = ecran_du_mariage(onglet="inspiration", section="moodboard")
+    page.run()
+    bouton(page, "Créer le moodboard à partir de la discussion").click().run()
+
+    assert not page.exception
+    assert len(page.get("image")) == 6
+    assert any("Ana · CC BY 2.0" in texte.value for texte in page.caption)
+
+    images = charger_donnees(emplacement(dossier_id, "inspiration_data"), {})["moodboard"]["images"]
+    assert sorted(images) == ["Décoration", "Fleurs"]
+    assert "Autres images" in [bouton.label for bouton in page.button]
