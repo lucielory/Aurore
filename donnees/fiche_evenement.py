@@ -89,7 +89,8 @@ class FicheEvenement:
     def changer_type(self, cle_type: str) -> None:
         self.remplacer({"type_evenement": TYPES_EVENEMENT[cle_type]["libelle"]})
 
-    def definir_consentement(self, cle: str, valeur: dict) -> None:
+    def definir_consentement(self, cle: str, valeur: dict | list[dict]) -> None:
+        # Un dict pour le consentement santé, une liste (une ligne par personne) pour le droit à l'image
         self.donnees[cle] = valeur
         self.sauvegarder()
 
