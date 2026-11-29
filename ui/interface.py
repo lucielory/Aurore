@@ -257,6 +257,8 @@ class InterfaceUtilisateur(Vue):
         design.afficher_html(design.logo_html())
         design.grand_titre(titre, salutation(), intro)
         afficher_tuiles("tuiles", ouvrir_nouveau_dossier)
+        # Sans aucun dossier, l'accueil n'est pas accessible : on garde ici le moyen de remettre la démonstration
+        VueAccueil(self.ctx).afficher_demo()
 
 
     def lancer(self):
