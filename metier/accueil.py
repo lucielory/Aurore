@@ -72,6 +72,22 @@ def doubles_reservations(racine: Path = RACINE) -> list[dict]:
     return reservations_en_double(toutes)
 
 
+def clients_par_prestataire(racine: Path = RACINE) -> dict[str, list[dict]]:
+    """Pour chaque prestataire du carnet commun, les dossiers qui l'ont choisi, avec leur statut."""
+    annuaire = Annuaire(emplacement_annuaire(racine))
+    par_prestataire: dict[str, list[dict]] = {}
+
+    for dossier in lister(racine):
+        carnet = Carnet(annuaire, emplacement(dossier["id"], NOM_SELECTION, racine))
+
+        for prestataire in carnet.prestataires:
+            par_prestataire.setdefault(prestataire["id"], []).append(
+                {"dossier_id": dossier["id"], "dossier": libelle_dossier(dossier), "statut": prestataire["statut"]}
+            )
+
+    return par_prestataire
+
+
 def synthese(racine: Path = RACINE, maintenant: datetime | None = None) -> dict:
     maintenant = maintenant or datetime.now()
     aujourd_hui = maintenant.date()

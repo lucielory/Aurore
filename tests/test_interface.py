@@ -20,8 +20,9 @@ from metier.invites import ListeInvites, nouvel_invite
 from metier.jour_j import JourJ, creer_tables
 from metier.prestataires import Annuaire, Carnet
 from metier.salle import tables_necessaires
-from textes import LIBELLES_PROFIL, LIBELLES_SECTIONS, ONGLETS
+from textes import LIBELLES_PROFIL, LIBELLES_SECTIONS, ONGLETS, PAGES_SANS_DOSSIER
 from ui.commun import ESPACES
+from ui.commun import pages_du_menu as menu_attendu
 from ui.design import sans_icone
 from ui.interface import InterfaceUtilisateur
 
@@ -81,11 +82,18 @@ def ecran_du_mariage(profil=ORGANISATEUR, onglet=None, section=None):
 
 @pytest.mark.parametrize(("profil", "onglet", "section"), ECRANS)
 def test_chaque_ecran_s_affiche(profil, onglet, section):
-    page, _ = ecran_du_mariage(profil, onglet, section)
+    # Accueil et Clients portent sur tous les dossiers : on les teste sans client ouvert
+    avec_dossier = not (profil == ORGANISATEUR and onglet in PAGES_SANS_DOSSIER)
+
+    if avec_dossier:
+        page, _ = ecran_du_mariage(profil, onglet, section)
+    else:
+        page = nouvelle_page(profil, onglet, section)
+
     page.run()
 
     assert not page.exception
-    assert pages_du_menu(page) == ESPACES[profil]
+    assert pages_du_menu(page) == menu_attendu(profil, avec_dossier)
     assert page.button(key=f"menu_{onglet}").proto.type == "primary"
 
 
@@ -276,7 +284,8 @@ def test_message_conserve_pendant_une_panne_puis_renvoye(monkeypatch):
 
 def test_cle_groq_absente(monkeypatch):
     monkeypatch.setenv("GROQ_KEY", "")
-    page = nouvelle_page().run()
+    page, _ = ecran_du_mariage()
+    page.run()
 
     assert not page.exception
     assert "GROQ_KEY" in page.error[0].value
@@ -360,6 +369,62 @@ def test_se_deconnecter():
     bouton(page, "Se déconnecter").click().run()
 
     assert not pages_du_menu(page)
+
+
+def test_au_lancement_aucun_client_n_est_ouvert():
+    page = nouvelle_page().run()
+
+    assert not page.exception
+    assert page.session_state["dossier_actif"] is None
+    assert pages_du_menu(page) == ["accueil", "liste_clients", "prestataires"]
+
+
+def test_la_page_clients_ouvre_la_fiche_du_client_choisi():
+    page = nouvelle_page(onglet="liste_clients").run()
+    page.segmented_control(key="periode_clients").set_value("Tous").run()
+    dossier = next(dossier for dossier in lister() if dossier["noms"] == "Tom")
+    page.button(key=f"ouvrir_client_{dossier['id']}").click().run()
+
+    assert not page.exception
+    assert page.session_state["dossier_actif"] == dossier["id"]
+    assert page.session_state["onglets_organisateur"] == ONGLETS["fiche"]
+    assert "liste_clients" not in pages_du_menu(page)
+
+
+def test_fermer_le_client_revient_aux_pages_globales():
+    page, _ = ecran_du_mariage(onglet="prestataires")
+    page.run()
+    page.button(key="fermer_dossier").click().run()
+
+    assert not page.exception
+    assert page.session_state["dossier_actif"] is None
+    assert page.session_state["onglets_organisateur"] == ONGLETS["prestataires"]
+    assert pages_du_menu(page) == ["accueil", "liste_clients", "prestataires"]
+
+
+def test_aller_a_l_accueil_ferme_le_client():
+    page, _ = ecran_du_mariage(onglet="fiche")
+    page.run()
+    page.button(key="menu_accueil").click().run()
+
+    assert not page.exception
+    assert page.session_state["dossier_actif"] is None
+
+
+def test_le_carnet_commun_montre_tous_les_prestataires_et_leurs_clients():
+    dossier_id, carnet = dossier_avec_prestataires()
+    prestataire = carnet.prestataires[0]
+    page = nouvelle_page(onglet="prestataires").run()
+    textes = " ".join(texte.value for texte in page.markdown)
+
+    assert not page.exception
+    assert prestataire["nom"] in textes
+    assert any(bouton.key == f"carnet_{prestataire['id']}_{dossier_id}" for bouton in page.button)
+
+    page.button(key=f"carnet_{prestataire['id']}_{dossier_id}").click().run()
+
+    assert page.session_state["dossier_actif"] == dossier_id
+    assert page.session_state["onglets_organisateur"] == ONGLETS["prestataires"]
 
 
 def test_moodboard_cree_avec_ses_images(monkeypatch):
