@@ -55,7 +55,7 @@ def test_l_accueil_est_rempli_par_la_demo(tmp_path):
     resultat = demo_du_jour(tmp_path)
 
     types = {dossier["type_evenement"] for dossier in lister(tmp_path)}
-    assert types == {"Mariage", "Anniversaire", "Baby shower", "Entreprise"}
+    assert types == {"Mariage", "Anniversaire", "Baby shower", "Entreprise", "Autre"}
     assert len(resultat["rdvs_du_jour"]) >= 1
     assert any(facture["jours_restants"] < 0 for facture in resultat["paiements"])
 
@@ -87,8 +87,9 @@ def test_champs_a_definir_ignores_au_dela_de_la_fenetre(tmp_path):
 def test_double_reservation_d_un_prestataire_le_meme_jour(tmp_path):
     resultat = demo_du_jour(tmp_path)
 
-    assert [double["prestataire"] for double in resultat["doubles_reservations"]] == ["DJ Groove"]
-    assert len(resultat["doubles_reservations"][0]["dossiers"]) == 2
+    # Le DJ du mariage et de l'anniversaire de Tom, puis le photobooth de l'EVJF de Sarah et de la baby shower d'Emma & Noé
+    assert [double["prestataire"] for double in resultat["doubles_reservations"]] == ["DJ Groove", "Clic & Sourire"]
+    assert all(len(double["dossiers"]) == 2 for double in resultat["doubles_reservations"])
 
 
 def test_la_demo_complete_le_mariage_existant_puis_se_retire_proprement(tmp_path):
@@ -96,7 +97,8 @@ def test_la_demo_complete_le_mariage_existant_puis_se_retire_proprement(tmp_path
 
     creer_demo(tmp_path)
 
-    assert len(lister(tmp_path)) == 4
+    # Le mariage existant, complété, et les 9 dossiers créés par la démo
+    assert len(lister(tmp_path)) == 10
     assert any(rdv["dossier_id"] == existant for rdv in charger_donnees(emplacement_agenda(tmp_path), []))
 
     retirer_demo(tmp_path)
@@ -128,3 +130,26 @@ def test_les_rdvs_de_demo_passes_reviennent_au_jour_du_lancement(tmp_path):
     dates = {rdv["titre"]: rdv["date_heure"] for rdv in charger_donnees(emplacement_agenda(tmp_path), [])}
     assert dates["Dégustation du menu"] == "2026-12-05T10:00:00"
     assert dates["Vrai rendez-vous"] == "2026-12-01T18:00:00"
+
+
+def test_chaque_client_de_la_demo_fait_reagir_l_application(tmp_path):
+    from donnees.dossiers import emplacement_annuaire
+    from metier.galerie import Galerie
+    from metier.prestataires import Annuaire, Carnet
+
+    resultat = demo_du_jour(tmp_path)
+    dossiers = {dossier["noms"]: dossier for dossier in lister(tmp_path)}
+
+    # Jade : anniversaire à J-20 sans lieu
+    jade = next(element for element in resultat["a_faire"] if "Jade" in element["dossier"])
+    assert "lieu" in jade["a_definir"]
+
+    # Chloé et Hugo : 3 €/pièce × 120 invités pour les ballotins
+    carnet = Carnet(Annuaire(emplacement_annuaire(tmp_path)), emplacement(dossiers["Chloé et Hugo"]["id"], NOM_SELECTION, tmp_path))
+    assert carnet.trouver_par_nom("Maison Cacao")["tarif_indicatif"] == 360
+
+    # Famille Lopez : événement passé, avec un avis
+    lopez = dossiers["Famille Lopez"]
+    assert lopez["date"] < date.today().isoformat()
+    galerie = Galerie(emplacement(lopez["id"], "galerie_data", tmp_path), tmp_path / lopez["id"] / "galerie")
+    assert galerie.avis[0]["note"] == 5

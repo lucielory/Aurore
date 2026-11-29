@@ -7,6 +7,7 @@ from donnees.dossiers import (
     NOM_FICHE,
     NOM_SELECTION,
     RACINE,
+    chemin,
     creer,
     ecrire_etat,
     emplacement,
@@ -21,8 +22,10 @@ from donnees.stockage import charger_donnees, sauvegarder_donnees
 from metier.agenda import Agenda
 from metier.budget import Budget
 from metier.devis import CarnetDevis
+from metier.galerie import Galerie
+from metier.invites import ListeInvites, nouvel_invite
 from metier.messages import Messagerie, destinataire_prestataire, suggestion
-from metier.prestataires import Annuaire, Carnet, meme_nom
+from metier.prestataires import Annuaire, Carnet, meme_nom, total_pour_dossier
 from metier.rgpd import consentement
 
 
@@ -187,6 +190,85 @@ def seminaire(racine: Path, annuaire: "Annuaire", aujourd_hui: date) -> None:
     )
 
 
+def du_catalogue(carnet: "Carnet", nom: str, statut: str, nombre_invites: int, poste: str | None = None) -> dict:
+    """Choisit un prestataire du catalogue ; un tarif par personne ou par pièce est multiplié par le nombre d'invités."""
+    fiche = next(fiche for fiche in carnet.annuaire.prestataires if meme_nom(fiche["nom"], nom))
+    return choisir(carnet, {"nom": fiche["nom"], "categorie": fiche["categorie"]}, statut, total_pour_dossier(fiche, nombre_invites), poste)
+
+
+def clients_demo(racine: Path, annuaire: "Annuaire", aujourd_hui: date) -> None:
+    """Six clients qui font chacun réagir une partie de l'application."""
+
+    def jour(decalage: int) -> str:
+        return str(aujourd_hui + timedelta(days=decalage))
+
+    def carnet_de(dossier_id: str) -> "Carnet":
+        return Carnet(annuaire, emplacement(dossier_id, NOM_SELECTION, racine))
+
+    # Dossier complet : allergie avec accord, pâtissier, artificier (rappel des démarches), matériel technique
+    chloe = nouveau_dossier({
+        "type_evenement": "Mariage", "noms": "Chloé et Hugo", "date": jour(196), "lieu": "Domaine des Tilleuls",
+        "budget": 25000, "nombre_invites": 120, "allergies_interdits": ["fruits à coque"],
+        "preferences_musicales": ["jazz", "années 80"],
+        "materiel_technique": ["vidéoprojecteur pour le diaporama", "micros pour les discours"]
+    }, racine)
+    FicheEvenement(emplacement(chloe, NOM_FICHE, racine)).definir_consentement("consentement_sante", consentement(True))
+    carnet = carnet_de(chloe)
+    du_catalogue(carnet, "Domaine des Tilleuls", "Réservé", 120)
+    du_catalogue(carnet, "Le Comptoir des Saveurs", "Devis reçu", 120)
+    du_catalogue(carnet, "Maison Cacao", "Devis demandé", 120)
+    du_catalogue(carnet, "Ciel en Fête", "Devis reçu", 120)
+    du_catalogue(carnet, "Écran Magique", "À contacter", 120)
+
+    # Anniversaire d'enfant à J-20 sans lieu : alerte « À définir » sur l'accueil
+    jade = nouveau_dossier({
+        "type_evenement": "Anniversaire", "noms": "Jade", "date": jour(20), "budget": 800, "nombre_invites": 15,
+        "personne_fetee": "Jade", "age": 7, "surprise": False
+    }, racine)
+    du_catalogue(carnet_de(jade), "Merlin l'Enchanteur", "Réservé", 15)
+    du_catalogue(carnet_de(jade), "Sucre d'Art", "Devis demandé", 15)
+    ajouter_rdvs(racine, jade, [
+        ("Appel avec Merlin", a_heure(aujourd_hui + timedelta(days=3), 18), 30, "", "Merlin l'Enchanteur", False)
+    ])
+
+    # EVJF et baby shower le même jour avec le même photobooth : double réservation sur l'accueil
+    sarah = nouveau_dossier({
+        "type_evenement": "Autre", "sous_type": "EVJF", "noms": "Sarah", "date": jour(69), "lieu": "Bordeaux",
+        "budget": 1500, "nombre_invites": 12
+    }, racine)
+    du_catalogue(carnet_de(sarah), "Clic & Sourire", "Réservé", 12)
+    du_catalogue(carnet_de(sarah), "Belle Heure", "Devis demandé", 12)
+
+    emma = nouveau_dossier({
+        "type_evenement": "Baby shower", "noms": "Emma et Noé", "date": jour(69), "lieu": "La Grange Bleue",
+        "nombre_invites": 30, "gender_reveal": True, "date_naissance": jour(120)
+    }, racine)
+    du_catalogue(carnet_de(emma), "Clic & Sourire", "Réservé", 30)
+    du_catalogue(carnet_de(emma), "Petits Bonheurs", "Devis reçu", 30)
+
+    # Régimes halal, donnée sensible : sans accord du client, le traiteur ne les reçoit pas
+    fiancailles = nouveau_dossier({
+        "type_evenement": "Autre", "sous_type": "Fiançailles", "noms": "Mamadou et Aïcha", "date": jour(111),
+        "lieu": "Salon Andalou", "budget": 6000, "nombre_invites": 60
+    }, racine)
+    du_catalogue(carnet_de(fiancailles), "Les Délices du Levant", "Réservé", 60)
+    ListeInvites(emplacement(fiancailles, "invites_data", racine)).remplacer([
+        nouvel_invite("Fatou Diallo", "Famille", accompagnants=1, regime="Halal", statut="Confirmé"),
+        nouvel_invite("Youssef Benali", "Amis", regime="Halal", statut="Invité"),
+        nouvel_invite("Claire Martin", "Amis", regime="Végétarien", allergies="sésame", statut="Confirmé")
+    ])
+
+    # Événement passé : filtre « Passés » de la page Clients et avis reçu
+    lopez = nouveau_dossier({
+        "type_evenement": "Anniversaire", "noms": "Famille Lopez", "date": jour(-14), "lieu": "La Grange Bleue",
+        "budget": 5000, "nombre_invites": 70, "personne_fetee": "Carmen Lopez", "age": 50
+    }, racine)
+    du_catalogue(carnet_de(lopez), "DJ Groove", "Réservé", 70)
+    Galerie(emplacement(lopez, "galerie_data", racine), Path(chemin(lopez, "galerie", racine))).ajouter_avis(
+        "Carmen Lopez", 5, "Une soirée magique, merci pour toute l'organisation !"
+    )
+
+
 def creer_demo(racine: Path = RACINE, aujourd_hui: date | None = None) -> None:
     aujourd_hui = aujourd_hui or date.today()
     annuaire = Annuaire(emplacement_annuaire(racine))
@@ -195,6 +277,7 @@ def creer_demo(racine: Path = RACINE, aujourd_hui: date | None = None) -> None:
     anniversaire(racine, annuaire, date_mariage)
     baby_shower(racine, aujourd_hui)
     seminaire(racine, annuaire, aujourd_hui)
+    clients_demo(racine, annuaire, aujourd_hui)
     ecrire_etat("demo_active", True, racine)
 
 
