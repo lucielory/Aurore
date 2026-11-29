@@ -3,7 +3,15 @@ import streamlit as st
 from donnees.dossiers import libelle_dossier
 from metier.accueil import doubles_reservations
 from metier.devis import date_lisible
-from metier.prestataires import CATEGORIES, STATUTS, UNITE_PAR_DEFAUT, UNITES_TARIF, meme_nom, tarif_lisible
+from metier.prestataires import (
+    CATEGORIES,
+    STATUTS,
+    UNITE_PAR_DEFAUT,
+    UNITES_TARIF,
+    demarches_a_prevoir,
+    meme_nom,
+    tarif_lisible,
+)
 from textes import montant, pluriel
 from ui import composants, design
 from ui.commun import AUCUN, FORMAT_DATE, ICONES_STATUT
@@ -116,6 +124,14 @@ class VuePrestataires(Vue):
 
             if prestataire["notes"]:
                 st.markdown(f":material/notes: {prestataire['notes']}")
+
+            demarches = demarches_a_prevoir(prestataire)
+
+            if demarches and prestataire["statut"] != "Refusé":
+                st.info(
+                    "**Feux d'artifice : démarches à prévoir**\n\n" + "\n".join(f"- {demarche}" for demarche in demarches),
+                    icon=":material/local_fire_department:"
+                )
 
             composants.afficher_boutons_contact(prestataire["telephone"], prestataire["email"], prestataire["lien"])
 

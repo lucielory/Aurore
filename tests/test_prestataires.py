@@ -6,11 +6,22 @@ from metier.prestataires import (
     CATEGORIES,
     Annuaire,
     Carnet,
+    demarches_a_prevoir,
     meme_fiche,
     reservations_en_double,
     tarif_lisible,
     total_pour_dossier,
 )
+
+
+def test_un_artificier_rappelle_les_demarches_mais_pas_un_magicien():
+    artificier = {"nom": "Ciel en Fête", "categorie": "Animation / Spectacle", "specialite": "Feux d'artifice"}
+    dans_les_notes = {"nom": "Lumières du Sud", "categorie": "Autre", "notes": "Spectacle pyrotechnique"}
+    magicien = {"nom": "Merlin", "categorie": "Animation / Spectacle", "specialite": "Magie pour enfants"}
+
+    assert any("mairie" in demarche for demarche in demarches_a_prevoir(artificier))
+    assert demarches_a_prevoir(dans_les_notes)
+    assert demarches_a_prevoir(magicien) == []
 
 
 def test_le_tarif_s_affiche_avec_son_unite():

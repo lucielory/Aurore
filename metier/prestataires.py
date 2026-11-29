@@ -64,6 +64,23 @@ def meme_nom(premier: str, second: str) -> bool:
     return normaliser_nom(premier) == normaliser_nom(second)
 
 
+MOTS_PYROTECHNIE = ("artifice", "pyrotechn")
+
+# Rappels généraux, pas un avis juridique : les règles exactes dépendent du type de feu et de la commune
+DEMARCHES_FEUX_ARTIFICE = [
+    "Déclaration en mairie, et souvent en préfecture, environ un mois avant : à confirmer avec l'artificier selon le type de feu.",
+    "Accord écrit du propriétaire du lieu.",
+    "Zone de sécurité pour le public et plan B en cas de vent ou de pluie.",
+    "Attestation d'assurance responsabilité civile de l'artificier."
+]
+
+
+def demarches_a_prevoir(prestataire: dict) -> list[str]:
+    """Les démarches propres à certains prestataires, repérés par leur spécialité, leur nom ou leurs notes."""
+    texte = " ".join(str(prestataire.get(cle) or "") for cle in ("nom", "specialite", "notes")).lower()
+    return DEMARCHES_FEUX_ARTIFICE if any(mot in texte for mot in MOTS_PYROTECHNIE) else []
+
+
 def appliquer_statut(carnet: "Carnet", fiche_evenement: "FicheEvenement", prestataire: dict, statut: str) -> None:
     carnet.changer_statut(prestataire["id"], statut)
 

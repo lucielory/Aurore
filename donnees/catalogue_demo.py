@@ -65,6 +65,11 @@ CATALOGUE = [
     fiche("Studio Calligraphie", "Papeterie / Imprimeur", "Menus et marque-places", "Agathe", "06 39 98 10 16",
           "studio.calligraphie@exemple.fr", 250),
 
+    fiche("Studio Lumen", "Audiovisuel / Technique", "Son, lumière et vidéoprojection", "Bastien", "06 39 98 10 24",
+          "studio.lumen@exemple.fr", 3200, notes="Régie complète pour séminaires et galas."),
+    fiche("Écran Magique", "Audiovisuel / Technique", "Diaporama et film souvenir, piste de danse lumineuse", "Lina", "06 39 98 10 25",
+          "ecran.magique@exemple.fr", 600, notes="Vidéoprojecteur, écran et montage du diaporama compris."),
+
     fiche("Merlin l'Enchanteur", "Animation / Spectacle", "Magie pour enfants", "Merlin", "06 39 98 10 17",
           "merlin.magie@exemple.fr", 350, notes="Spectacle de 45 minutes, de 4 à 10 ans."),
     fiche("Compagnie Danse Étoile", "Animation / Spectacle", "Danseurs, ouverture de bal", "Nora", "06 39 98 10 18",
