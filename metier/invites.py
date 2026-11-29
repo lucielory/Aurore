@@ -37,7 +37,8 @@ def choix(valeur: str | None, options: list[str]) -> str:
 
 def nouvel_invite(
     nom: str, groupe: str | None = "Autre", telephone: str = "", email: str = "", accompagnants: int = 0,
-    regime: str | None = "Aucun", allergies: str = "", statut: str | None = "À inviter", invite_id: str | None = None
+    regime: str | None = "Aucun", allergies: str = "", statut: str | None = "À inviter", invite_id: str | None = None,
+    adresse: str = ""
 ) -> dict:
     return {
         "id": invite_id or uuid.uuid4().hex[:8],
@@ -45,6 +46,7 @@ def nouvel_invite(
         "groupe": choix(groupe, GROUPES),
         "telephone": telephone,
         "email": email,
+        "adresse": adresse.strip(),
         "accompagnants": accompagnants,
         "regime": choix(regime, REGIMES),
         "allergies": allergies,
@@ -63,18 +65,33 @@ def nettoyer(lignes: list[dict]) -> list[dict]:
             ligne.get("regime"),
             texte(ligne.get("allergies")),
             ligne.get("statut"),
-            texte(ligne.get("id"))
+            texte(ligne.get("id")),
+            texte(ligne.get("adresse"))
         )
         for ligne in lignes
         if texte(ligne.get("nom"))
     ]
 
 
+def formater_adresse(rue: str, code_postal: str = "", ville: str = "", pays: str = "") -> str:
+    """« 4 rue des Lilas, 33000 Bordeaux » ; le pays n'est ajouté que s'il n'est pas la France."""
+    pays = "" if pays.strip().lower() in ("", "france", "fr") else pays.strip()
+    localite = " ".join(filter(None, [code_postal.strip(), ville.strip()]))
+    return ", ".join(filter(None, [rue.strip(), localite, pays]))
+
+
+def adresse_vcf(valeur: str) -> str:
+    # ADR : boîte postale ; complément ; rue ; ville ; région ; code postal ; pays
+    morceaux = (valeur.replace("\\n", " ").split(";") + [""] * 7)[:7]
+    rue = " ".join(filter(None, [morceaux[2].strip(), morceaux[1].strip()]))
+    return formater_adresse(rue, morceaux[5], morceaux[3], morceaux[6])
+
+
 def lire_vcf(contenu: str) -> list[dict]:
     contacts = []
 
     for carte in contenu.split("BEGIN:VCARD")[1:]:
-        contact = {"nom": "", "telephone": "", "email": ""}
+        contact = {"nom": "", "telephone": "", "email": "", "adresse": ""}
 
         for ligne in carte.splitlines():
             cle, _, valeur = ligne.partition(":")
@@ -86,18 +103,38 @@ def lire_vcf(contenu: str) -> list[dict]:
                 contact["telephone"] = valeur.strip()
             elif cle == "EMAIL" and not contact["email"]:
                 contact["email"] = valeur.strip()
+            elif cle == "ADR" and not contact["adresse"]:
+                contact["adresse"] = adresse_vcf(valeur)
 
         contacts.append(contact)
 
     return contacts
 
 
-def colonne(ligne: dict, *mots: str) -> str:
+def colonne(ligne: dict, *mots: str, sauf: tuple[str, ...] = ()) -> str:
     for nom_colonne, valeur in ligne.items():
-        if nom_colonne and texte(valeur) and any(mot in nom_colonne.lower() for mot in mots):
+        nom = (nom_colonne or "").lower()
+
+        if nom and texte(valeur) and any(mot in nom for mot in mots) and not any(mot in nom for mot in sauf):
             return texte(valeur)
 
     return ""
+
+
+def adresse_csv(ligne: dict) -> str:
+    # « Adresse e-mail » n'est pas une adresse postale ; « Address 1 - Type » (Google) contient « Home »
+    sauf = ("mail", "messagerie", "web", "type", "label", "libellé")
+    rue = colonne(ligne, "street", "rue", sauf=sauf)
+
+    if rue:
+        return formater_adresse(
+            rue, colonne(ligne, "code postal", "postal", "zip", sauf=sauf), colonne(ligne, "ville", "city", sauf=sauf),
+            colonne(ligne, "pays", "country", sauf=sauf)
+        )
+
+    # Sinon, une seule colonne « Adresse » déjà complète (éventuellement sur plusieurs lignes)
+    complete = colonne(ligne, "adresse", "address", sauf=sauf + ("code", "postal", "ville", "city", "pays", "country"))
+    return " ".join(complete.split())
 
 
 def lire_csv(contenu: str) -> list[dict]:
@@ -111,7 +148,8 @@ def lire_csv(contenu: str) -> list[dict]:
         contacts.append({
             "nom": colonne(ligne, "full name", "nom complet") or prenom_nom or colonne(ligne, "name", "nom"),
             "telephone": colonne(ligne, "phone", "mobile", "tél", "tel"),
-            "email": colonne(ligne, "mail")
+            "email": colonne(ligne, "mail"),
+            "adresse": adresse_csv(ligne)
         })
 
     return contacts
@@ -164,7 +202,7 @@ class ListeInvites:
 
     def importer(self, contacts: list[dict], groupe: str) -> int:
         nouveaux = [
-            nouvel_invite(contact["nom"], groupe, contact["telephone"], contact["email"])
+            nouvel_invite(contact["nom"], groupe, contact["telephone"], contact["email"], adresse=contact.get("adresse", ""))
             for contact in self.a_importer(contacts)
         ]
         self.remplacer(self.invites + nouveaux)
@@ -201,6 +239,24 @@ class ListeInvites:
             "regimes": dict(Counter(invite["regime"] for invite in confirmes if invite["regime"] != "Aucun")),
             "allergies": {invite["nom"]: invite["allergies"] for invite in confirmes if invite["allergies"]}
         }
+
+
+def par_courrier(invite: dict) -> bool:
+    """Un faire-part papier : l'invité a une adresse postale."""
+    return bool(texte(invite.get("adresse")))
+
+
+def etiquettes_csv(invites: list[dict]) -> bytes:
+    """Fichier pour l'imprimeur ou le publipostage : un invité par ligne, ouvrable dans Excel."""
+    sortie = io.StringIO()
+    ecrivain = csv.writer(sortie, delimiter=";")
+    ecrivain.writerow(["Nom", "Accompagnants", "Adresse"])
+
+    for invite in invites:
+        if par_courrier(invite):
+            ecrivain.writerow([invite["nom"], invite.get("accompagnants", 0), invite["adresse"]])
+
+    return sortie.getvalue().encode("utf-8-sig")
 
 
 def message_personnel(invite: dict, faire_part: str) -> str:

@@ -10,7 +10,7 @@ from llm.outils import Outils
 from metier.agenda import Agenda
 from metier.budget import Budget
 from metier.devis import CarnetDevis
-from metier.invites import ListeInvites
+from metier.invites import ListeInvites, nouvel_invite
 from metier.jour_j import JourJ
 from metier.messages import Messagerie
 from metier.prestataires import Annuaire, Carnet
@@ -93,3 +93,9 @@ def test_le_prestataire_ne_peut_rien_ecrire_ni_voir_les_autres(outils):
         assert "non disponible" in executer(outils, nom)["erreur"]
 
     assert "regimes" not in executer(outils, "consulter_invites")
+
+
+def test_l_adresse_postale_n_est_jamais_donnee_a_l_ia(outils):
+    outils.liste_invites.remplacer([nouvel_invite("Rosa Martinez", statut="Confirmé", adresse="15 rue Saint-Rémi, 33000 Bordeaux")])
+
+    assert "Saint-Rémi" not in json.dumps(executer(outils, "consulter_invites"), ensure_ascii=False)

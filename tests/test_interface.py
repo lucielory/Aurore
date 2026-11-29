@@ -451,3 +451,25 @@ def test_moodboard_cree_avec_ses_images(monkeypatch):
     images = charger_donnees(emplacement(dossier_id, "inspiration_data"), {})["moodboard"]["images"]
     assert sorted(images) == ["Décoration", "Fleurs"]
     assert "Autres images" in [bouton.label for bouton in page.button]
+
+
+def test_l_adresse_postale_est_cachee_aux_clients_et_exportee_pour_l_organisateur():
+    dossier_id, _ = dossier_avec_prestataires()
+    liste = ListeInvites(emplacement(dossier_id, "invites_data"))
+    liste.remplacer([nouvel_invite("Rosa Martinez", adresse="15 rue Saint-Rémi, 33000 Bordeaux")])
+    liste.definir_faire_part("Nous nous marions !")
+    liste.valider_faire_part()
+
+    clients = nouvelle_page(CLIENTS, "invitations")
+    clients.session_state["dossier_actif"] = dossier_id
+    clients.run()
+    textes = " ".join(texte.value for texte in clients.markdown) + " ".join(str(tableau.value) for tableau in clients.dataframe)
+
+    assert not clients.exception
+    assert "Rosa" in textes and "Saint-Rémi" not in textes
+
+    organisateur, _ = ecran_du_mariage(onglet="invites")
+    organisateur.run()
+
+    assert not organisateur.exception
+    assert any("Saint-Rémi" in texte.value for texte in organisateur.caption)
