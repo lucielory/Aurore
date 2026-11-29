@@ -13,7 +13,7 @@ from config.evenements import (
 from config.profils import CLIENTS, ORGANISATEUR, PRESTATAIRE
 from donnees.dossiers import creer as creer_dossier
 from metier.invites import GROUPES, REGIMES, STATUTS_INVITE
-from textes import LIBELLES_SECTIONS, ONGLETS, PAGES_GLOBALES, pluriel
+from textes import LIBELLES_SECTIONS, ONGLETS, PAGES_GLOBALES, PAGES_SANS_DOSSIER, pluriel
 from ui.design import sans_icone
 
 
@@ -72,7 +72,9 @@ CONFIG_COLONNES_DEROULE = {
 
 
 ESPACES = {
-    ORGANISATEUR: ["accueil", "liste_clients", "messages", "fiche", "planning", "prestataires", "budget", "invites", "inspiration"],
+    ORGANISATEUR: [
+        "accueil", "liste_clients", "messages", "fiche", "planning", "prestataires", "budget", "invites", "inspiration", "statistiques"
+    ],
     CLIENTS: ["recap", "budget_client", "invitations", "discussion"],
     PRESTATAIRE: ["discussion", "evenement", "agenda_prestataire", "devis_prestataire"]
 }
@@ -154,8 +156,8 @@ def pages_du_menu(profil, avec_dossier):
         # Sans client ouvert : seulement les pages qui portent sur tous les dossiers
         return [onglet for onglet in ESPACES[profil] if onglet in PAGES_GLOBALES]
 
-    # Client ouvert : on change de client avec le sélecteur du menu, la liste des clients n'y est plus
-    return [onglet for onglet in ESPACES[profil] if onglet != "liste_clients"]
+    # Client ouvert : les pages sur tous les dossiers (Clients, Statistiques) quittent le menu, sauf l'accueil
+    return [onglet for onglet in ESPACES[profil] if onglet == "accueil" or onglet not in PAGES_SANS_DOSSIER]
 
 
 def ouvrir_onglet(profil, onglet, section=None):

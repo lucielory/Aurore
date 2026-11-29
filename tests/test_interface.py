@@ -376,7 +376,7 @@ def test_au_lancement_aucun_client_n_est_ouvert():
 
     assert not page.exception
     assert page.session_state["dossier_actif"] is None
-    assert pages_du_menu(page) == ["accueil", "liste_clients", "prestataires"]
+    assert pages_du_menu(page) == ["accueil", "liste_clients", "prestataires", "statistiques"]
 
 
 def test_la_page_clients_ouvre_la_fiche_du_client_choisi():
@@ -399,7 +399,7 @@ def test_fermer_le_client_revient_aux_pages_globales():
     assert not page.exception
     assert page.session_state["dossier_actif"] is None
     assert page.session_state["onglets_organisateur"] == ONGLETS["prestataires"]
-    assert pages_du_menu(page) == ["accueil", "liste_clients", "prestataires"]
+    assert pages_du_menu(page) == ["accueil", "liste_clients", "prestataires", "statistiques"]
 
 
 def test_aller_a_l_accueil_ferme_le_client():
@@ -473,3 +473,17 @@ def test_l_adresse_postale_est_cachee_aux_clients_et_exportee_pour_l_organisateu
 
     assert not organisateur.exception
     assert any("Saint-Rémi" in texte.value for texte in organisateur.caption)
+
+
+def test_la_page_statistiques_s_affiche_et_l_avancement_est_dans_l_entete():
+    page = nouvelle_page(onglet="statistiques").run()
+
+    assert not page.exception
+    assert page.session_state["dossier_actif"] is None
+    assert len(page.dataframe) == 1
+
+    organisateur, _ = ecran_du_mariage(onglet="fiche")
+    organisateur.run()
+
+    assert any("Avancement" in texte.value for texte in organisateur.markdown)
+    assert "statistiques" not in pages_du_menu(organisateur)
