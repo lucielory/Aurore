@@ -38,6 +38,21 @@ NOMS_MARIAGE = "Léa et Liam"
 
 NOMS_MARQUES = ["budget_data", "messages_data", "devis_data", NOM_SELECTION]
 
+# Honoraires de l'organisatrice (convenus, déjà encaissés), par nom de client : un acompte de 30 % en général,
+# le solde après l'événement. La famille Lopez doit encore son solde : il apparaît « À encaisser ».
+HONORAIRES_DEMO = {
+    NOMS_MARIAGE: (3500, 1050),
+    "Tom": (600, 180),
+    "Inès et Malik": (450, 450),
+    "Claire Dubois": (4000, 1200),
+    "Chloé et Hugo": (3800, 1140),
+    "Jade": (250, 250),
+    "Sarah": (300, 90),
+    "Emma et Noé": (400, 0),
+    "Mamadou et Aïcha": (900, 270),
+    "Famille Lopez": (750, 375)
+}
+
 
 def a_heure(jour: date, heure: int, minute: int = 0) -> str:
     return datetime.combine(jour, time(heure, minute)).isoformat()
@@ -50,7 +65,12 @@ def marquer(element: dict) -> dict:
 
 def nouveau_dossier(fiche: dict, racine: Path) -> str:
     dossier_id = creer({**fiche, "demo": True}, racine)
-    FicheEvenement(emplacement(dossier_id, NOM_FICHE, racine)).remplacer(fiche)
+    fiche_evenement = FicheEvenement(emplacement(dossier_id, NOM_FICHE, racine))
+    fiche_evenement.remplacer(fiche)
+
+    if fiche.get("noms") in HONORAIRES_DEMO:
+        fiche_evenement.definir_honoraires(*HONORAIRES_DEMO[fiche["noms"]])
+
     return dossier_id
 
 

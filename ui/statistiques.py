@@ -7,6 +7,7 @@ from metier.devis import date_lisible
 from metier.statistiques import EN_RETARD, POIDS, TERMINE, statistiques
 from textes import montant, pluriel
 from ui import design
+from ui.activite import VueActivite
 from ui.commun import ouvrir_dossier
 from ui.contexte import Vue
 
@@ -100,8 +101,18 @@ class VueStatistiques(Vue):
     def afficher_statistiques(self):
         design.grand_titre(
             "Statistiques",
-            intro="Où en est chaque client par rapport au temps qui reste, et combien de budget est déjà engagé."
+            intro="Où en est chaque client par rapport au temps qui reste, et où en est votre activité."
         )
+        suivi, mon_activite = st.tabs([":material/checklist: Suivi des clients", ":material/insights: Mon activité"])
+
+        with mon_activite:
+            VueActivite(self.ctx).afficher_activite()
+
+        with suivi:
+            self.afficher_suivi()
+
+
+    def afficher_suivi(self):
         donnees = statistiques(aujourd_hui=date.today())
         self.afficher_global(donnees)
         self.afficher_tableau(donnees["clients"])
