@@ -95,7 +95,7 @@ ICONES_INVITE = {
 }
 
 
-COLONNES_INVITES = ["id", "nom", "groupe", "telephone", "email", "accompagnants", "regime", "allergies", "statut"]
+COLONNES_INVITES = ["id", "nom", "groupe", "telephone", "email", "adresse", "accompagnants", "regime", "allergies", "statut"]
 
 
 CONFIG_COLONNES_INVITES = {
@@ -104,6 +104,9 @@ CONFIG_COLONNES_INVITES = {
     "groupe": st.column_config.SelectboxColumn("Groupe", options=GROUPES, default="Autre"),
     "telephone": st.column_config.TextColumn("Téléphone"),
     "email": st.column_config.TextColumn("Email"),
+    "adresse": st.column_config.TextColumn(
+        "Adresse postale", width="large", help="Pour les faire-parts papier. Jamais envoyée à l'IA ni montrée aux clients."
+    ),
     "accompagnants": st.column_config.NumberColumn("+ Accomp.", min_value=0, step=1, default=0),
     "regime": st.column_config.SelectboxColumn("Régime", options=REGIMES, default="Aucun"),
     "allergies": st.column_config.TextColumn("Allergies"),

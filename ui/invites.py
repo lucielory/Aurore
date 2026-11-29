@@ -3,7 +3,16 @@ import uuid
 import pandas as pd
 import streamlit as st
 
-from metier.invites import GROUPES, STATUTS_INVITE, generer_faire_part_pdf, lire_contacts, message_personnel, nettoyer
+from metier.invites import (
+    GROUPES,
+    STATUTS_INVITE,
+    etiquettes_csv,
+    generer_faire_part_pdf,
+    lire_contacts,
+    message_personnel,
+    nettoyer,
+    par_courrier,
+)
 from metier.messages import destinataire_prestataire, suggestion
 from metier.rgpd import CATEGORIE_DONNEES_SANTE, recap_sans_sante, sante_partageable
 from textes import pluriel
@@ -31,7 +40,7 @@ class VueInvites(Vue):
         with st.expander("Importer des contacts (.vcf ou .csv)", icon=":material/contacts:"):
             st.caption(
                 "Depuis votre téléphone ou Google Contacts : Exporter → fichier .vcf ou .csv. "
-                "Rien n'est importé sans votre confirmation : seuls le nom, le téléphone et l'email sont repris."
+                "Rien n'est importé sans votre confirmation : seuls le nom, le téléphone, l'email et l'adresse postale sont repris."
             )
             fichier = st.file_uploader("Fichier de contacts", type=["vcf", "csv"])
 
@@ -45,8 +54,8 @@ class VueInvites(Vue):
                 + (f" · {pluriel(len(contacts) - len(nouveaux), 'doublon ignoré', 'doublons ignorés')}" if len(contacts) > len(nouveaux) else "")
             )
             st.dataframe(
-                pd.DataFrame(nouveaux, columns=["nom", "telephone", "email"]),
-                column_config={"nom": "Nom", "telephone": "Téléphone", "email": "Email"},
+                pd.DataFrame(nouveaux, columns=["nom", "telephone", "email", "adresse"]),
+                column_config={"nom": "Nom", "telephone": "Téléphone", "email": "Email", "adresse": "Adresse postale"},
                 hide_index=True, width="stretch"
             )
             groupe = st.selectbox("Groupe à attribuer", GROUPES)
@@ -96,6 +105,20 @@ class VueInvites(Vue):
             )
 
 
+    @staticmethod
+    def afficher_envoi_courrier(selection):
+        papier = [invite for invite in selection if par_courrier(invite)]
+
+        if not papier:
+            return
+
+        st.download_button(
+            f"Adresses pour les faire-parts papier ({pluriel(len(papier), 'invité')})", icon=":material/markunread_mailbox:",
+            data=etiquettes_csv(papier), file_name="adresses-faire-parts.csv", mime="text/csv",
+            help="Un fichier à ouvrir dans Excel ou à transmettre à l'imprimeur pour les étiquettes."
+        )
+
+
     def afficher_envoi_faire_parts(self):
         design.titre_section(":material/send: Envoyer les faire-parts")
 
@@ -109,6 +132,7 @@ class VueInvites(Vue):
             if invite["statut"] == "À inviter" and invite["groupe"] in groupes
         ]
         st.caption(f"{pluriel(len(selection), "invité n'a", "invités n'ont")} pas encore reçu le faire-part.")
+        self.afficher_envoi_courrier(selection)
 
         for invite in selection:
             with st.container(border=True):
@@ -119,8 +143,11 @@ class VueInvites(Vue):
                         invite["telephone"], invite["email"],
                         message=message_personnel(invite, self.ctx.liste_invites.faire_part), sujet="Faire-part"
                     )
-                else:
-                    st.caption("Pas de téléphone ni d'email : ajoute-les dans la liste.")
+
+                if par_courrier(invite):
+                    st.caption(f":material/markunread_mailbox: Par courrier : {invite['adresse']}")
+                elif not (invite["telephone"] or invite["email"]):
+                    st.caption("Pas de téléphone, d'email ni d'adresse : ajoute-les dans la liste.")
 
                 if st.button("Marquer comme invité", icon=":material/check_circle:", key=f"invite_{invite['id']}"):
                     self.ctx.liste_invites.changer_statut(invite["id"], "Invité")
