@@ -177,6 +177,23 @@ def test_le_prestataire_technique_voit_le_materiel_sans_la_facturation():
     assert "bon de commande" not in textes
 
 
+def test_l_imprimeur_voit_les_noms_par_table_sans_les_regimes():
+    dossier_id, carnet = dossier_avec_prestataires()
+    remplir(dossier_id)
+    imprimeur = carnet.ajouter_prestataire("Encre & Papier", "Papeterie / Imprimeur", "", "", "", "", 0, None, "")
+    page = AppTest.from_file(APP, default_timeout=60)
+    page.query_params["acces"] = LiensAcces(emplacement_acces()).creer(PRESTATAIRE, dossier_id, imprimeur)
+    page.session_state[f"onglets_{PRESTATAIRE}"] = ONGLETS["evenement"]
+    page.run()
+    tableaux = " ".join(str(tableau.value) for tableau in page.dataframe)
+    textes = " ".join(texte.value for texte in page.markdown) + tableaux
+
+    assert not page.exception
+    assert "Paul Martin (+1)" in tableaux and "Table 1" in tableaux and "Zoé" in tableaux
+    assert "Végan" not in textes and "noix" not in textes
+    assert "Télécharger la liste (Excel, CSV)" in [bouton.label for bouton in page.get("download_button")]
+
+
 def test_modifier_la_fiche_est_enregistre():
     page, dossier_id = ecran_du_mariage(onglet="fiche")
     page.run()
