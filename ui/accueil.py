@@ -148,7 +148,7 @@ class VueAccueil(Vue):
         for dossier in dossiers:
             fiche = self.ctx.dossiers.get(dossier["dossier_id"], {})
             manquants = f" · à définir : {', '.join(dossier['manquants'])}" if dossier["manquants"] else " · dossier complet"
-            vignette = "mariage" if cle_type(fiche.get("type_evenement")) == "mariage" else "fete"
+            vignette = cle_type(fiche.get("type_evenement"))
 
             with design.ligne(f"surveiller-{dossier['dossier_id']}"):
                 design.evenement(
