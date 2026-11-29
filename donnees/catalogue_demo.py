@@ -39,6 +39,8 @@ CATALOGUE = [
           "domaine.tilleuls@exemple.fr", 6000, notes="Hébergement sur place."),
     fiche("La Grange Bleue", "Domaine / Salle", "Salle champêtre, jusqu'à 80 personnes", "Paul", "06 39 98 10 08",
           "grange.bleue@exemple.fr", 2500),
+    fiche("Rooftop Les Étoiles", "Domaine / Salle", "Rooftop avec vue, jusqu'à 80 personnes", "Maëlle", "06 39 98 10 26",
+          "rooftop.etoiles@exemple.fr", 3500, notes="Bâche prévue en cas de pluie."),
 
     fiche("Studio Lumière", "Photographe", "Reportage photo et vidéo", "Julien", "06 98 76 54 32",
           "studio.lumiere@exemple.fr", 2400, notes="Livraison en 6 semaines."),

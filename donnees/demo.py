@@ -153,11 +153,12 @@ def mariage(racine: Path, annuaire: "Annuaire", aujourd_hui: date) -> str:
 def anniversaire(racine: Path, annuaire: "Annuaire", date_mariage: str) -> None:
     dossier_id = nouveau_dossier({
         "type_evenement": "Anniversaire", "noms": "Tom", "date": date_mariage,
-        "lieu": "Rooftop Le Perchoir", "budget": 4000, "nombre_invites": 60,
+        "lieu": "Rooftop Les Étoiles", "budget": 4000, "nombre_invites": 60,
         "personne_fetee": "Tom", "age": 40, "surprise": True
     }, racine)
     carnet = Carnet(annuaire, emplacement(dossier_id, NOM_SELECTION, racine))
     choisir(carnet, {"nom": "DJ Groove", "categorie": "DJ / Musiciens"}, "Réservé", 800, "Musique")
+    du_catalogue(carnet, "Rooftop Les Étoiles", "Réservé", 60)
 
 
 def baby_shower(racine: Path, aujourd_hui: date) -> None:
