@@ -4,7 +4,7 @@ TYPES_EVENEMENT = {
         "icone": ":material/favorite:",
         "exemples": "Cérémonie, vin d'honneur, réception",
         "personnes": "Client(s)",
-        "champs": ["ceremonie", "reception", "preferences_musicales"],
+        "champs": ["ceremonie", "reception", "preferences_musicales", "materiel_technique"],
         "deroule": (
             "Pour un mariage en France, repères habituels : préparatifs le matin, cérémonie vers 15h-16h, "
             "vin d'honneur ensuite pendant 2h environ, entrée des mariés et dîner vers 19h30-20h30, "
@@ -17,7 +17,7 @@ TYPES_EVENEMENT = {
         "icone": ":material/child_care:",
         "exemples": "Gender reveal, naissance",
         "personnes": "Parent(s)",
-        "champs": ["date_naissance", "gender_reveal"],
+        "champs": ["date_naissance", "gender_reveal", "materiel_technique"],
         "deroule": (
             "Une baby shower dure en général 3 à 4 heures l'après-midi : accueil et boissons, jeux, "
             "ouverture des cadeaux, goûter et gâteau, gender reveal éventuel en fin de fête."
@@ -28,7 +28,7 @@ TYPES_EVENEMENT = {
         "icone": ":material/cake:",
         "exemples": "Surprise, 30 ans, enfant",
         "personnes": "Client(s)",
-        "champs": ["personne_fetee", "age", "surprise"],
+        "champs": ["personne_fetee", "age", "surprise", "materiel_technique"],
         "deroule": (
             "Pour un anniversaire : arrivée des invités, apéritif, repas ou buffet, discours, gâteau et bougies, "
             "puis soirée dansante. Pour une surprise, les invités arrivent avant la personne fêtée."
@@ -57,7 +57,7 @@ TYPES_EVENEMENT = {
         "icone": ":material/celebration:",
         "exemples": "EVJF, fiançailles, crémaillère",
         "personnes": "Client(s)",
-        "champs": ["sous_type"],
+        "champs": ["sous_type", "materiel_technique"],
         "deroule": ""
     }
 }
@@ -82,7 +82,8 @@ CHAMPS_SPECIFIQUES = {
     ),
     "materiel_technique": (
         "Matériel technique", "liste",
-        "Vidéoprojecteur, micros, sono, wifi…"
+        "Vidéoprojecteur et écran (diaporama, film souvenir), sono et micros pour les discours, "
+        "éclairage d'ambiance, piste de danse lumineuse, machine à fumée, wifi…"
     ),
     "facturation": (
         "Facturation", "texte",

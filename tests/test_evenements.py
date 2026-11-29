@@ -76,3 +76,13 @@ def test_facturation_jamais_envoyee_aux_prestataires(tmp_path):
     assert infos["entreprise"] == "Nova Tech"
     assert infos["materiel_technique"] == ["micros"]
     assert "facturation" not in infos
+
+
+def test_le_materiel_technique_se_note_pour_tous_les_types():
+    assert all("materiel_technique" in type_evenement["champs"] for type_evenement in TYPES_EVENEMENT.values())
+
+
+def test_changer_de_type_ne_masque_pas_le_materiel_technique():
+    mariage = {"type_evenement": "Mariage", "materiel_technique": ["vidéoprojecteur pour le diaporama"]}
+
+    assert "Matériel technique" not in champs_masques(mariage, "anniversaire")
