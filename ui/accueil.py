@@ -269,9 +269,16 @@ class VueAccueil(Vue):
 
 
     def afficher_tableau_de_bord(self):
-        historique = self.ctx.agent.lire_historique()
         self.afficher_aujourd_hui()
         design.titre_section("Demander à AURORE")
+
+        # La discussion porte sur un dossier : sans client ouvert, AURORE n'a rien à consulter
+        if not self.ctx.agent:
+            st.caption("Ouvrez un client (page Clients ou menu) pour discuter avec AURORE de son événement.")
+            self.afficher_demo()
+            return
+
+        historique = self.ctx.agent.lire_historique()
         composants.afficher_boutons_messages("raccourcis", RACCOURCIS)
 
         if historique:
