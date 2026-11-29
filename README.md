@@ -21,7 +21,7 @@ Application Streamlit, en Python.
 | **Invités** | La liste, l'import de contacts avec aperçu, les faire-parts et le récapitulatif pour le traiteur. |
 | **Inspiration & galerie** | Le moodboard (ambiance, palette, mots-clés et images libres de droits avec leurs crédits), les photos taguées décor / avec personnes, le droit à l'image, les avis. |
 
-La barre latérale permet de changer de dossier et d'en créer un nouveau (Mariage, Baby shower, Anniversaire, Entreprise ou Autre). Un dossier Entreprise a ses propres champs : entreprise cliente, format, matériel technique et facturation ; la facturation reste interne et n'est jamais montrée aux prestataires. Changer le type d'un dossier demande une confirmation : les champs propres à l'ancien type sont masqués, pas supprimés. La zone de saisie en bas de page comprend le langage naturel : « ajoute une dégustation jeudi 14h ».
+La barre latérale permet de changer de dossier et d'en créer un nouveau (Mariage, Baby shower, Anniversaire, Entreprise ou Autre). Un dossier Entreprise a ses propres champs : entreprise cliente, format et facturation ; la facturation reste interne et n'est jamais montrée aux prestataires. Le matériel technique (vidéoprojecteur pour un diaporama, sono et micros, éclairage, piste lumineuse…) se note pour tous les types d'événements. Changer le type d'un dossier demande une confirmation : les champs propres à l'ancien type sont masqués, pas supprimés. La zone de saisie en bas de page comprend le langage naturel : « ajoute une dégustation jeudi 14h ».
 
 ### Vues partagées, en lecture seule
 
