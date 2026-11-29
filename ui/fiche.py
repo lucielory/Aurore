@@ -139,6 +139,26 @@ class VueFiche(Vue):
                 st.rerun()
 
 
+    def afficher_honoraires(self):
+        donnees = self.ctx.fiche_evenement.donnees
+        design.titre_section(":material/euro: Mes honoraires")
+
+        with st.form(f"form_honoraires_{self.ctx.dossier_id}"):
+            gauche, droite = st.columns(2)
+            montant = gauche.number_input(
+                "Honoraires convenus (€)", min_value=0, step=100, value=entier(donnees["honoraires"]) or None,
+                help="Ce que le client vous paie pour l'organisation, hors budget de l'événement."
+            )
+            encaisse = droite.number_input(
+                "Déjà encaissé (€)", min_value=0, step=100, value=entier(donnees["honoraires_encaisses"]) or None
+            )
+            st.caption("Visible par vous seul·e : jamais montré au client ni envoyé à l'IA.")
+
+            if st.form_submit_button("Enregistrer les honoraires", icon=":material/save:"):
+                self.ctx.fiche_evenement.definir_honoraires(montant, encaisse)
+                st.rerun()
+
+
     def afficher_historique(self):
         design.titre_section(":material/history: Historique des échanges")
 
@@ -259,6 +279,9 @@ class VueFiche(Vue):
     def afficher_fiche_client(self):
         self.afficher_type_evenement()
         self.afficher_fiche_form()
+
+        if self.ctx.profil == ORGANISATEUR:
+            self.afficher_honoraires()
 
         design.titre_section(":material/verified_user: Consentements")
         st.markdown("**Données de santé**")

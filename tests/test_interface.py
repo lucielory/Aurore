@@ -459,9 +459,12 @@ def test_la_page_statistiques_s_affiche_et_l_avancement_est_dans_l_entete():
     assert not page.exception
     assert page.session_state["dossier_actif"] is None
     assert len(page.dataframe) == 1
+    assert [onglet.label for onglet in page.tabs] == [":material/checklist: Suivi des clients", ":material/insights: Mon activité"]
+    assert any("Honoraires signés" in texte.value for texte in page.markdown)
 
     organisateur, _ = ecran_du_mariage(onglet="fiche")
     organisateur.run()
 
     assert any("Avancement" in texte.value for texte in organisateur.markdown)
+    assert "Honoraires convenus (€)" in [champ.label for champ in organisateur.number_input]
     assert "statistiques" not in pages_du_menu(organisateur)
