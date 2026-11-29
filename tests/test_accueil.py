@@ -153,3 +153,14 @@ def test_chaque_client_de_la_demo_fait_reagir_l_application(tmp_path):
     assert lopez["date"] < date.today().isoformat()
     galerie = Galerie(emplacement(lopez["id"], "galerie_data", tmp_path), tmp_path / lopez["id"] / "galerie")
     assert galerie.avis[0]["note"] == 5
+
+    # … dont l'avis peut devenir un post Instagram grâce au consentement de Carmen
+    from metier.rgpd import consentements_manquants
+    assert consentements_manquants(lopez["droit_image"], "Réseaux sociaux") == []
+
+    # Invités et budgets : des invités sans téléphone ni email, une facture en retard chez Chloé et Hugo
+    from metier.invites import ListeInvites
+    invites = ListeInvites(emplacement(dossiers["Chloé et Hugo"]["id"], "invites_data", tmp_path)).invites
+    assert len(invites) == 8
+    assert any(not invite["telephone"] and not invite["email"] and invite.get("adresse") for invite in invites)
+    assert any("Ciel en Fête" in facture["libelle"] for facture in resultat["paiements"])
