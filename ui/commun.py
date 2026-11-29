@@ -58,7 +58,9 @@ INFOS_PAR_CATEGORIE = {
     "Pâtisserie / Chocolaterie": {"allergies", "couverts"},
     "DJ / Musiciens": {"musique"},
     "Domaine / Salle": {"couverts", "technique"},
-    "Audiovisuel / Technique": {"technique"}
+    "Audiovisuel / Technique": {"technique"},
+    # Noms par table (marque-places) et exemplaires à prévoir : pas de données de santé, pas d'accord nécessaire
+    "Papeterie / Imprimeur": {"papeterie"}
 }
 
 
