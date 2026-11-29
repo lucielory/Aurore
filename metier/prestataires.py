@@ -24,6 +24,7 @@ CATEGORIES = [
     "Animation / Spectacle",
     "Tenues",
     "Maquillage / Coiffure",
+    "Audiovisuel / Technique",
     "Autre"
 ]
 

@@ -2,7 +2,7 @@
 
 **Vos événements, organisés de bout en bout.**
 
-AURORE est un assistant pour les organisateurs d'événements : wedding planners, mais aussi organisateurs de baby showers, d'anniversaires, d'EVJF, de fiançailles ou de crémaillères. L'application rassemble au même endroit les dossiers clients, le calendrier, les prestataires, le budget, les devis, les invités et les messages. Une IA (Groq) prépare le travail, et l'organisateur garde toujours la main.
+AURORE est un assistant pour les organisateurs d'événements : wedding planners, mais aussi organisateurs de baby showers, d'anniversaires, d'EVJF, de fiançailles, de crémaillères et d'événements d'entreprise (séminaires, conférences, team building, soirées de gala). L'application rassemble au même endroit les dossiers clients, le calendrier, les prestataires, le budget, les devis, les invités et les messages. Une IA (Groq) prépare le travail, et l'organisateur garde toujours la main.
 
 Application Streamlit, en Python.
 
@@ -19,14 +19,14 @@ Application Streamlit, en Python.
 | **Prestataires** | Un carnet commun à tous les dossiers. Chaque dossier y choisit ses prestataires, avec un statut (à contacter → réservé), un tarif et un poste de budget propres. Alerte si un prestataire est réservé sur deux événements le même jour. |
 | **Budget & devis** | Les postes, les factures et leurs échéances ; des devis en PDF qui, une fois acceptés, créent l'acompte et le solde. |
 | **Invités** | La liste, l'import de contacts avec aperçu, les faire-parts et le récapitulatif pour le traiteur. |
-| **Inspiration & galerie** | Le moodboard, les photos taguées décor / avec personnes, le droit à l'image, les avis. |
+| **Inspiration & galerie** | Le moodboard (ambiance, palette, mots-clés et images libres de droits avec leurs crédits), les photos taguées décor / avec personnes, le droit à l'image, les avis. |
 
-La barre latérale permet de changer de dossier et d'en créer un nouveau (Mariage, Baby shower, Anniversaire ou Autre). Changer le type d'un dossier demande une confirmation : les champs propres à l'ancien type sont masqués, pas supprimés. La zone de saisie en bas de page comprend le langage naturel : « ajoute une dégustation jeudi 14h ».
+La barre latérale permet de changer de dossier et d'en créer un nouveau (Mariage, Baby shower, Anniversaire, Entreprise ou Autre). Un dossier Entreprise a ses propres champs : entreprise cliente, format, matériel technique et facturation ; la facturation reste interne et n'est jamais montrée aux prestataires. Changer le type d'un dossier demande une confirmation : les champs propres à l'ancien type sont masqués, pas supprimés. La zone de saisie en bas de page comprend le langage naturel : « ajoute une dégustation jeudi 14h ».
 
 ### Vues partagées, en lecture seule
 
 - **Clients** : le récap du dossier, les prochains rendez-vous, le suivi du budget et des factures, les invitations.
-- **Prestataire** : ses rendez-vous, ses devis et factures, et seulement les informations utiles à son métier (allergies pour le traiteur, musique pour le DJ…).
+- **Prestataire** : ses rendez-vous, ses devis et factures, et seulement les informations utiles à son métier (allergies pour le traiteur, musique pour le DJ, matériel technique pour l'audiovisuel et la salle…).
 
 Dans ces deux vues, l'IA consulte les données mais ne modifie rien.
 
@@ -43,14 +43,32 @@ Tout ce qu'AURORE rédige arrive « à valider ». Les boutons WhatsApp et email
 - **Import de contacts** : uniquement à l'initiative de l'utilisateur, après un aperçu.
 - **Export JSON et suppression** de toutes les données d'un client.
 
+## Publication Instagram
+
+Dans **Inspiration & galerie › Instagram**, seules les photos publiables apparaissent : photos de décor, ou photos des clients avec leur consentement de droit à l'image pour les réseaux sociaux. AURORE rédige la légende, que l'organisateur relit et modifie. Dans **Avis**, un avis client devient un post témoignage : une carte carrée aux couleurs d'AURORE (citation, étoiles, auteur) et sa légende.
+
+- **Sans configuration** : on télécharge l'image, on ouvre Instagram et on publie à la main, puis on marque le post comme publié.
+- **Avec l'API** : le bouton **Publier** demande une confirmation, puis AURORE publie et garde le lien du post. L'IA ne publie jamais seule.
+
+Pour activer l'API :
+
+1. Passer le compte Instagram d'AURORE en compte professionnel (créateur ou entreprise).
+2. Créer une application sur [developers.facebook.com](https://developers.facebook.com), ajouter le produit **Instagram** (API avec connexion Instagram) et l'autorisation `instagram_business_content_publish`.
+3. Générer un jeton d'accès pour le compte, et relever son identifiant.
+4. Mettre en ligne AURORE (par exemple sur Streamlit Community Cloud) : Instagram télécharge l'image à une adresse publique. L'image est déposée dans `static/publications/` le temps de la publication, puis supprimée.
+5. Renseigner `INSTAGRAM_TOKEN`, `INSTAGRAM_USER_ID` et `AURORE_URL_PUBLIQUE` dans le `.env` (ou les secrets de l'hébergeur).
+
+En local, sans adresse publique, la publication reste manuelle.
+
 ## Feature flags
 
 Dans `config/features.py`. Un module désactivé n'apparaît pas dans l'interface, mais son code reste en place.
 
 | Flag | Défaut | Rôle |
 |---|---|---|
-| `INSTAGRAM_FEEDBACK` | `False` | Publication Instagram et avis transformés en posts |
+| `INSTAGRAM_FEEDBACK` | `True` | Publication Instagram des photos autorisées et des avis transformés en cartes témoignage |
 | `PINTEREST_MOODBOARD_AUTO` | `False` | Liens Pinterest générés pour le moodboard |
+| `MOODBOARD_IMAGES` | `True` | Images libres de droits (Openverse) dans le moodboard et son PDF |
 | `DIGITAL_EVENT_REPRESENTATION` | `True` | Salle en 3D |
 | `WHATSAPP_AUTO_SEND` | `False` | Réservé : aucun envoi automatique n'existe et ce flag doit rester à `False` |
 | `VENDOR_RECOMMENDATIONS` | `False` | Recommandations de boutiques et de maquilleurs |
@@ -82,6 +100,9 @@ L'application s'ouvre sur http://localhost:8501. Au tout premier lancement, des 
 | `NOM_ORGANISATEUR` | non | Nom affiché dans le menu et l'accueil |
 | `AURORE_DONNEES` | non | Dossier où enregistrer les données (par défaut, celui du projet) |
 | `OUTLOOK_ACCOUNT` | non | Compte Outlook à utiliser pour synchroniser l'agenda (Windows, Outlook installé) |
+| `INSTAGRAM_TOKEN` | non | Jeton d'accès de l'API Instagram, pour publier depuis AURORE |
+| `INSTAGRAM_USER_ID` | non | Identifiant du compte Instagram professionnel |
+| `AURORE_URL_PUBLIQUE` | non | Adresse en ligne de l'application (ex. `https://aurore.streamlit.app`) : Instagram y télécharge l'image |
 
 Aucune clé n'est écrite dans le code.
 
@@ -89,6 +110,17 @@ Aucune clé n'est écrite dans le code.
 
 - **Organisateur** : mot de passe. Sans mot de passe défini, l'application reste fermée.
 - **Clients et prestataires** : lien privé créé dans **Fiche client › Liens privés**. Il ouvre une seule vue, sur un seul dossier, expire au bout de 90 jours et peut être révoqué. Il n'est affiché qu'une fois.
+
+## Images du moodboard
+
+Quand AURORE crée le moodboard, elle propose aussi, pour chaque élément (décoration, fleurs, tenues, gâteau, table, papeterie), trois recherches en anglais, de la plus précise à la plus générale, qui contiennent toutes le type d'événement. Les images viennent d'[Openverse](https://openverse.org), un catalogue d'images sous licence Creative Commons : gratuit, sans clé ni compte.
+
+- Trois images par élément, d'auteurs différents quand c'est possible, sans la même photo dans deux éléments.
+- Les recherches sont essayées dans l'ordre, sans accents. Seules les photos dont le titre parle de l'élément sont gardées (« cake » pour le gâteau, « table » ou « centerpiece » pour la table…) : Openverse rapproche sinon « velvet decor » de « red velvet cake ».
+- **Autres images** propose une nouvelle sélection.
+- Les images sont recadrées en carré et rangées dans `dossiers/<client>/moodboard/` : elles partent avec la suppression du dossier, et le PDF se génère hors ligne.
+- Chaque image affiche son auteur, sa licence et un lien vers la source ; le PDF se termine par la page des crédits.
+- Sans internet, le moodboard reste utilisable sans images.
 
 ## Recherche dans les documents (RAG)
 
@@ -120,7 +152,7 @@ DECISIONS.md          choix techniques et leurs limites
 textes.py             libellés de l'interface, noms propres, pluriels
 config/               evenements.py (types et champs par type), features.py (flags), profils.py (les trois vues)
 ui/                   contexte.py (état du dossier ouvert), interface.py (mise en page), une vue par page, design.py (composants), theme.css (couleurs, typographie), habillage.py (frise, plan)
-metier/               agenda, budget, devis, messages, invités, galerie, jour J, accueil, RGPD
+metier/               agenda, budget, devis, messages, invités, galerie, images du moodboard, jour J, accueil, RGPD
 donnees/              base SQLite, reprise des anciens JSON, dossiers clients, fiche, démonstration
 llm/                  agent Groq, outils de l'agent, Outlook, prompt système
 llm/rag/              recherche dans les documents : extraits, base vectorielle, reclassement, prompts
