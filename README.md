@@ -67,7 +67,7 @@ Dans `config/features.py`. Un module désactivé n'apparaît pas dans l'interfac
 | Flag | Défaut | Rôle |
 |---|---|---|
 | `INSTAGRAM_FEEDBACK` | `True` | Publication Instagram des photos autorisées et des avis transformés en cartes témoignage |
-| `PINTEREST_MOODBOARD_AUTO` | `False` | Liens Pinterest générés pour le moodboard |
+| `PINTEREST_MOODBOARD_AUTO` | `True` | Liens Pinterest générés pour le moodboard |
 | `MOODBOARD_IMAGES` | `True` | Images libres de droits (Openverse) dans le moodboard et son PDF |
 | `DIGITAL_EVENT_REPRESENTATION` | `True` | Salle en 3D |
 | `WHATSAPP_AUTO_SEND` | `False` | Réservé : aucun envoi automatique n'existe et ce flag doit rester à `False` |
