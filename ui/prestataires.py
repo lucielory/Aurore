@@ -3,14 +3,33 @@ import streamlit as st
 from donnees.dossiers import libelle_dossier
 from metier.accueil import doubles_reservations
 from metier.devis import date_lisible
-from metier.prestataires import CATEGORIES, STATUTS, meme_nom
-from textes import montant
+from metier.prestataires import CATEGORIES, STATUTS, UNITE_PAR_DEFAUT, UNITES_TARIF, meme_nom, tarif_lisible
+from textes import montant, pluriel
 from ui import composants, design
 from ui.commun import AUCUN, FORMAT_DATE, ICONES_STATUT
 from ui.contexte import Vue
 
 
+def tarif_general(prestataire):
+    return tarif_lisible({"tarif_indicatif": prestataire.get("tarif_general"), "unite_tarif": prestataire.get("unite_tarif")})
+
+
+def tarif_du_dossier(prestataire):
+    """« ~7 800 € pour ce dossier (65 €/pers) », ou le tarif général si le total n'est pas encore connu."""
+    general = tarif_general(prestataire) if prestataire.get("unite_tarif") != UNITE_PAR_DEFAUT else ""
+
+    if prestataire["tarif_indicatif"]:
+        return f":material/euro: ~{montant(prestataire['tarif_indicatif'])} pour ce dossier" + (f" ({general})" if general else "")
+
+    return f":material/euro: {general} · total à définir" if general else ""
+
+
 class VuePrestataires(Vue):
+    @property
+    def nombre_invites(self):
+        return self.ctx.fiche_evenement.donnees.get("nombre_invites")
+
+
     def afficher_resume_carnet(self):
         compteurs = self.ctx.carnet.compter_par_statut()
         design.indicateurs({f"{ICONES_STATUT[statut]} {statut}": compteurs[statut] for statut in STATUTS})
@@ -42,8 +61,15 @@ class VuePrestataires(Vue):
                 postes = [AUCUN] + [poste["nom"] for poste in self.ctx.budget.postes]
                 actuel = prestataire["poste_budget"] if prestataire["poste_budget"] in postes else AUCUN
                 gauche, droite = st.columns(2)
-                tarif = gauche.number_input("Tarif pour ce dossier (€)", min_value=0, step=100, value=int(prestataire["tarif_indicatif"] or 0))
+                tarif = gauche.number_input(
+                    "Tarif pour ce dossier (€)", min_value=0, step=100, value=int(prestataire["tarif_indicatif"] or 0),
+                    help="Montant total pour cet événement. C'est lui qui préremplit le budget."
+                )
                 poste_budget = droite.selectbox("Poste de budget", postes, index=postes.index(actuel))
+
+                if prestataire.get("unite_tarif") != UNITE_PAR_DEFAUT and prestataire.get("tarif_general"):
+                    invites = pluriel(self.nombre_invites, "invité") if self.nombre_invites else "nombre d'invités à définir dans la fiche"
+                    st.caption(f"Tarif général : {tarif_general(prestataire)} · {invites}.")
 
                 if st.form_submit_button("Enregistrer"):
                     self.ctx.carnet.modifier_conditions(prestataire["id"], tarif, None if poste_budget == AUCUN else poste_budget)
@@ -59,7 +85,7 @@ class VuePrestataires(Vue):
                 texte for texte in [
                     f":material/star: {prestataire['specialite']}" if prestataire["specialite"] else "",
                     f":material/person: {prestataire['contact']}" if prestataire["contact"] else "",
-                    f":material/euro: ~{montant(prestataire['tarif_indicatif'])} pour ce dossier" if prestataire["tarif_indicatif"] else "",
+                    tarif_du_dossier(prestataire),
                     f":material/folder: {prestataire['poste_budget']}" if prestataire["poste_budget"] else ""
                 ] if texte
             ]
@@ -118,22 +144,27 @@ class VuePrestataires(Vue):
                 telephone = droite.text_input("Téléphone (ex : 06 12 34 56 78)")
                 email = gauche.text_input("Email")
                 lien = droite.text_input("Site ou Instagram (lien complet)")
-                tarif = gauche.number_input("Tarif indicatif (€)", min_value=0, step=100)
+                prix, unite, budget = st.columns(3)
+                tarif = prix.number_input("Tarif indicatif (€)", min_value=0, step=10)
+                unite_choisie = unite.selectbox(
+                    "Unité", UNITES_TARIF, help="Par personne ou par pièce : le total pour ce dossier est calculé avec le nombre d'invités."
+                )
                 postes = [AUCUN] + [poste["nom"] for poste in self.ctx.budget.postes]
-                poste_budget = droite.selectbox("Poste de budget", postes)
-                notes = st.text_area("Notes (spécialités, disponibilités, impressions…)", height=68)
+                poste_budget = budget.selectbox("Poste de budget", postes)
+                notes = st.text_area("Notes (disponibilités, impressions…)", height=68)
 
                 if st.form_submit_button("Ajouter au carnet et à ce dossier") and nom:
                     self.ctx.carnet.ajouter_prestataire(
                         nom, categorie, contact, telephone, email, lien,
-                        tarif, None if poste_budget == AUCUN else poste_budget, notes, specialite
+                        tarif, None if poste_budget == AUCUN else poste_budget, notes, specialite,
+                        unite_choisie, self.nombre_invites
                     )
                     st.rerun()
 
 
     def afficher_choix_dans_carnet(self):
         disponibles = {
-            " · ".join(filter(None, [fiche["nom"], fiche["categorie"], fiche.get("specialite")])): fiche
+            " · ".join(filter(None, [fiche["nom"], fiche["categorie"], fiche.get("specialite"), tarif_lisible(fiche)])): fiche
             for fiche in self.ctx.carnet.disponibles()
         }
 
@@ -144,7 +175,7 @@ class VuePrestataires(Vue):
             choix = st.selectbox("Prestataire", list(disponibles))
 
             if st.button("Ajouter à ce dossier", icon=":material/add:"):
-                self.ctx.carnet.selectionner(disponibles[choix]["id"])
+                self.ctx.carnet.selectionner(disponibles[choix]["id"], nombre_invites=self.nombre_invites)
                 st.rerun()
 
 

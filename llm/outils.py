@@ -6,7 +6,7 @@ from llm import outlook
 from metier.devis import lignes_valides, totaux
 from metier.invites import GROUPES, REGIMES, STATUTS_INVITE, nouvel_invite
 from metier.messages import EMETTEUR_AURORE, NOMS_CLIENTS, TYPES_MESSAGE, destinataire_clients, destinataire_prestataire, suggestion
-from metier.prestataires import CATEGORIES, STATUTS, appliquer_statut, meme_nom
+from metier.prestataires import CATEGORIES, STATUTS, UNITES_TARIF, appliquer_statut, meme_nom, tarif_lisible
 from metier.rgpd import peut_recevoir_sante, recap_anonyme, recap_sans_sante
 from textes import noms_clients
 
@@ -79,7 +79,9 @@ OUTILS = [
         {
             "nom": TEXTE, "categorie": choix_parmi(CATEGORIES),
             "specialite": {"type": "string", "description": "Spécialité ou style : cuisine orientale, vegan, jazz, gospel, magie pour enfants…"},
-            "telephone": TEXTE, "email": TEXTE, "tarif_indicatif": NOMBRE, "notes": TEXTE
+            "telephone": TEXTE, "email": TEXTE, "tarif_indicatif": NOMBRE,
+            "unite_tarif": choix_parmi(UNITES_TARIF, "Unité du tarif : forfait (défaut), par personne ou par pièce"),
+            "notes": TEXTE
         },
         ["nom", "categorie"]
     ),
@@ -282,13 +284,20 @@ class Outils:
 
     def consulter_prestataires(self, categorie=None):
         return [
-            {cle: prestataire[cle] for cle in ["nom", "categorie", "specialite", "statut", "telephone", "email", "tarif_indicatif", "notes"]}
+            {
+                **{cle: prestataire[cle] for cle in ["nom", "categorie", "specialite", "statut", "telephone", "email", "notes"]},
+                "total_pour_ce_dossier": prestataire["tarif_indicatif"],
+                "tarif_general": tarif_lisible({"tarif_indicatif": prestataire["tarif_general"], "unite_tarif": prestataire["unite_tarif"]})
+            }
             for prestataire in self.carnet.prestataires
             if categorie in (None, prestataire["categorie"])
         ]
 
-    def ajouter_prestataire(self, nom, categorie, telephone="", email="", tarif_indicatif=0, notes="", specialite=""):
-        self.carnet.ajouter_prestataire(nom, categorie, "", telephone, email, "", tarif_indicatif, None, notes, specialite)
+    def ajouter_prestataire(self, nom, categorie, telephone="", email="", tarif_indicatif=0, notes="", specialite="", unite_tarif=None):
+        self.carnet.ajouter_prestataire(
+            nom, categorie, "", telephone, email, "", tarif_indicatif or 0, None, notes, specialite,
+            unite_tarif, self.fiche_evenement.donnees.get("nombre_invites")
+        )
 
         return {"statut": "prestataire ajouté", "nom": nom}
 
