@@ -57,6 +57,7 @@ class VuePrestataires(Vue):
 
             details = [
                 texte for texte in [
+                    f":material/star: {prestataire['specialite']}" if prestataire["specialite"] else "",
                     f":material/person: {prestataire['contact']}" if prestataire["contact"] else "",
                     f":material/euro: ~{montant(prestataire['tarif_indicatif'])} pour ce dossier" if prestataire["tarif_indicatif"] else "",
                     f":material/folder: {prestataire['poste_budget']}" if prestataire["poste_budget"] else ""
@@ -108,6 +109,11 @@ class VuePrestataires(Vue):
                 gauche, droite = st.columns(2)
                 nom = gauche.text_input("Nom (ex : Traiteur Saveurs d'Orient)")
                 categorie = droite.selectbox("Catégorie", CATEGORIES, index=CATEGORIES.index(categorie_defaut))
+                specialite = st.text_input(
+                    "Spécialité ou style (facultatif)",
+                    placeholder="Cuisine orientale, vegan, jazz, gospel, magie pour enfants, feux d'artifice…"
+                )
+                gauche, droite = st.columns(2)
                 contact = gauche.text_input("Personne à contacter")
                 telephone = droite.text_input("Téléphone (ex : 06 12 34 56 78)")
                 email = gauche.text_input("Email")
@@ -120,13 +126,16 @@ class VuePrestataires(Vue):
                 if st.form_submit_button("Ajouter au carnet et à ce dossier") and nom:
                     self.ctx.carnet.ajouter_prestataire(
                         nom, categorie, contact, telephone, email, lien,
-                        tarif, None if poste_budget == AUCUN else poste_budget, notes
+                        tarif, None if poste_budget == AUCUN else poste_budget, notes, specialite
                     )
                     st.rerun()
 
 
     def afficher_choix_dans_carnet(self):
-        disponibles = {f"{fiche['nom']} · {fiche['categorie']}": fiche for fiche in self.ctx.carnet.disponibles()}
+        disponibles = {
+            " · ".join(filter(None, [fiche["nom"], fiche["categorie"], fiche.get("specialite")])): fiche
+            for fiche in self.ctx.carnet.disponibles()
+        }
 
         if not disponibles:
             return

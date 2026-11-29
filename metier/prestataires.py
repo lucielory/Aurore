@@ -17,6 +17,10 @@ CATEGORIES = [
     "Domaine / Salle",
     "Photographe",
     "Fleuriste",
+    "Pâtisserie / Chocolaterie",
+    "Cadeaux invités / Goodies",
+    "Papeterie / Imprimeur",
+    "Animation / Spectacle",
     "Tenues",
     "Maquillage / Coiffure",
     "Autre"
@@ -65,7 +69,7 @@ def appliquer_statut(carnet: "Carnet", fiche_evenement: "FicheEvenement", presta
         fiche_evenement.ajouter_prestataire(f"{prestataire['nom']} ({prestataire['categorie']})")
 
 
-CHAMPS_FICHE = ["nom", "categorie", "contact", "telephone", "email", "lien", "tarif_indicatif", "notes"]
+CHAMPS_FICHE = ["nom", "categorie", "specialite", "contact", "telephone", "email", "lien", "tarif_indicatif", "notes"]
 
 CHAMPS_DU_DOSSIER = ["statut", "statut_depuis", "tarif_indicatif", "poste_budget"]
 
@@ -154,7 +158,8 @@ class Carnet:
             fiche = self.annuaire.trouver(choix["prestataire_id"])
 
             if fiche:
-                fusion.append({**fiche, **{cle: choix.get(cle) for cle in CHAMPS_DU_DOSSIER}, "id": fiche["id"]})
+                # "specialite" par défaut : les fiches enregistrées avant ce champ ne l'ont pas
+                fusion.append({"specialite": "", **fiche, **{cle: choix.get(cle) for cle in CHAMPS_DU_DOSSIER}, "id": fiche["id"]})
 
         return fusion
 
@@ -177,11 +182,11 @@ class Carnet:
 
     def ajouter_prestataire(
         self, nom: str, categorie: str, contact: str, telephone: str, email: str, lien: str,
-        tarif_indicatif: float, poste_budget: str | None, notes: str
+        tarif_indicatif: float, poste_budget: str | None, notes: str, specialite: str | None = ""
     ) -> str:
         fiche = {
-            "nom": nom, "categorie": categorie, "contact": contact, "telephone": telephone, "email": email,
-            "lien": lien, "tarif_indicatif": tarif_indicatif, "notes": notes
+            "nom": nom, "categorie": categorie, "specialite": (specialite or "").strip(), "contact": contact, "telephone": telephone,
+            "email": email, "lien": lien, "tarif_indicatif": tarif_indicatif, "notes": notes
         }
         prestataire_id = self.annuaire.ajouter(fiche)
         self.selectionner(prestataire_id, tarif_indicatif, poste_budget)

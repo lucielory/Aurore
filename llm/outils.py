@@ -77,8 +77,9 @@ OUTILS = [
         "ajouter_prestataire",
         "Ajoute un prestataire au carnet." + CONFIRMATION,
         {
-            "nom": TEXTE, "categorie": choix_parmi(CATEGORIES), "telephone": TEXTE,
-            "email": TEXTE, "tarif_indicatif": NOMBRE, "notes": TEXTE
+            "nom": TEXTE, "categorie": choix_parmi(CATEGORIES),
+            "specialite": {"type": "string", "description": "Spécialité ou style : cuisine orientale, vegan, jazz, gospel, magie pour enfants…"},
+            "telephone": TEXTE, "email": TEXTE, "tarif_indicatif": NOMBRE, "notes": TEXTE
         },
         ["nom", "categorie"]
     ),
@@ -281,13 +282,13 @@ class Outils:
 
     def consulter_prestataires(self, categorie=None):
         return [
-            {cle: prestataire[cle] for cle in ["nom", "categorie", "statut", "telephone", "email", "tarif_indicatif", "notes"]}
+            {cle: prestataire[cle] for cle in ["nom", "categorie", "specialite", "statut", "telephone", "email", "tarif_indicatif", "notes"]}
             for prestataire in self.carnet.prestataires
             if categorie in (None, prestataire["categorie"])
         ]
 
-    def ajouter_prestataire(self, nom, categorie, telephone="", email="", tarif_indicatif=0, notes=""):
-        self.carnet.ajouter_prestataire(nom, categorie, "", telephone, email, "", tarif_indicatif, None, notes)
+    def ajouter_prestataire(self, nom, categorie, telephone="", email="", tarif_indicatif=0, notes="", specialite=""):
+        self.carnet.ajouter_prestataire(nom, categorie, "", telephone, email, "", tarif_indicatif, None, notes, specialite)
 
         return {"statut": "prestataire ajouté", "nom": nom}
 

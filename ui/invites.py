@@ -5,7 +5,7 @@ import streamlit as st
 
 from metier.invites import GROUPES, STATUTS_INVITE, generer_faire_part_pdf, lire_contacts, message_personnel, nettoyer
 from metier.messages import destinataire_prestataire, suggestion
-from metier.rgpd import CATEGORIE_DONNEES_SANTE, recap_sans_sante, sante_partageable
+from metier.rgpd import peut_recevoir_sante, recap_sans_sante, recoit_donnees_sante
 from textes import pluriel
 from ui import composants, design
 from ui.commun import COLONNES_INVITES, CONFIG_COLONNES_INVITES, ICONES_INVITE
@@ -129,23 +129,26 @@ class VueInvites(Vue):
 
     def afficher_recap_traiteur(self):
         recap = self.afficher_recap_invites()
-        traiteurs = {prestataire["nom"]: prestataire for prestataire in self.ctx.carnet.prestataires if prestataire["categorie"] == CATEGORIE_DONNEES_SANTE}
+        traiteurs = {
+            f"{prestataire['nom']} · {prestataire['categorie']}": prestataire
+            for prestataire in self.ctx.carnet.prestataires if recoit_donnees_sante(prestataire)
+        }
 
-        if not sante_partageable(self.ctx.fiche_evenement.donnees):
+        if not traiteurs:
+            st.caption("Ajoutez le traiteur ou le pâtissier dans l'onglet Prestataires pour lui envoyer ce récapitulatif.")
+            return
+
+        traiteur = traiteurs[st.selectbox("Traiteur ou pâtissier", list(traiteurs))]
+
+        if not peut_recevoir_sante(self.ctx.fiche_evenement.donnees, traiteur):
             st.warning(
-                "Le client n'a pas donné son accord pour partager les allergies et les régimes : "
-                "le message au traiteur ne contiendra que le nombre de couverts. Recueillez son accord dans la fiche client.",
+                "Le client n'a pas donné son accord pour partager les allergies et les régimes avec ce prestataire : "
+                "le message ne contiendra que le nombre de couverts. Recueillez son accord dans la fiche client.",
                 icon=":material/lock:"
             )
             recap = recap_sans_sante(recap)
 
-        if not traiteurs:
-            st.caption("Ajoutez le traiteur dans l'onglet Prestataires pour lui envoyer ce récapitulatif.")
-            return
-
-        traiteur = traiteurs[st.selectbox("Traiteur", list(traiteurs))]
-
-        if st.button("Préparer le message pour le traiteur", icon=":material/mail:"):
+        if st.button("Préparer le message pour ce prestataire", icon=":material/mail:"):
             cle = f"recap_traiteur_{uuid.uuid4().hex[:8]}"
             VueMessages(self.ctx).rediger(suggestion(cle, "recap_traiteur", destinataire_prestataire(traiteur), recap))
 

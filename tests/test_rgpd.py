@@ -5,12 +5,23 @@ from donnees.fiche_evenement import FicheEvenement
 from donnees.stockage import Emplacement, charger_donnees, sauvegarder_donnees
 from metier.galerie import publiable
 from metier.invites import ListeInvites
-from metier.rgpd import consentement, exporter, peut_recevoir_sante, recap_anonyme, recap_sans_sante
+from metier.rgpd import (
+    consentement,
+    consentement_a_renouveler,
+    exporter,
+    peut_recevoir_sante,
+    recap_anonyme,
+    recap_sans_sante,
+)
 
 
 TRAITEUR = {"nom": "Saveurs d'Orient", "categorie": "Traiteur"}
 
 DJ = {"nom": "DJ Max", "categorie": "DJ / Musiciens"}
+
+PATISSIER = {"nom": "Maison Cacao", "categorie": "Pâtisserie / Chocolaterie"}
+
+GOODIES = {"nom": "Mugs & Co", "categorie": "Cadeaux invités / Goodies"}
 
 
 def fiche(tmp_path, accorde=None):
@@ -38,6 +49,30 @@ def test_seul_le_traiteur_recoit_les_allergies_avec_accord(tmp_path):
     assert not peut_recevoir_sante(sans_accord.donnees, TRAITEUR)
     assert peut_recevoir_sante(avec_accord.donnees, TRAITEUR)
     assert not peut_recevoir_sante(avec_accord.donnees, DJ)
+
+
+def test_le_patissier_recoit_les_allergies_avec_accord_mais_pas_les_goodies(tmp_path):
+    _, sans_accord = fiche(tmp_path)
+    _, avec_accord = fiche(tmp_path, accorde=True)
+
+    assert not peut_recevoir_sante(sans_accord.donnees, PATISSIER)
+    assert peut_recevoir_sante(avec_accord.donnees, PATISSIER)
+    assert not peut_recevoir_sante(avec_accord.donnees, GOODIES)
+    assert not consentement_a_renouveler(avec_accord.donnees)
+
+
+def test_un_ancien_accord_ne_couvre_que_le_traiteur(tmp_path):
+    _, fiche_test = fiche(tmp_path)
+    fiche_test.definir_consentement("consentement_sante", {"accorde": True, "date": "2026-11-01"})
+
+    assert peut_recevoir_sante(fiche_test.donnees, TRAITEUR)
+    assert not peut_recevoir_sante(fiche_test.donnees, PATISSIER)
+    assert consentement_a_renouveler(fiche_test.donnees)
+
+    fiche_test.definir_consentement("consentement_sante", consentement(True))
+
+    assert peut_recevoir_sante(fiche_test.donnees, PATISSIER)
+    assert not consentement_a_renouveler(fiche_test.donnees)
 
 
 def test_l_ia_ne_peut_pas_modifier_les_consentements_ni_effacer_une_allergie(tmp_path):

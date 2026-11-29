@@ -29,6 +29,21 @@ def test_retirer_d_un_dossier_garde_le_prestataire_dans_le_carnet(tmp_path):
     assert [fiche["nom"] for fiche in carnet.disponibles()] == ["DJ Max"]
 
 
+def test_la_specialite_est_enregistree_et_vide_pour_les_anciennes_fiches(tmp_path):
+    annuaire = Annuaire(Emplacement(tmp_path, "test", "annuaire"))
+    carnet = Carnet(annuaire, Emplacement(tmp_path, "test", "dossier"))
+    traiteur = carnet.ajouter_prestataire("Saveurs d'Orient", "Traiteur", "", "", "", "", 0, None, "", " Cuisine orientale ")
+    magicien = carnet.ajouter_prestataire("Merlin", "Animation / Spectacle", "", "", "", "", 0, None, "", None)
+
+    # Fiche enregistrée avant l'ajout du champ « specialite »
+    annuaire.prestataires.append({"id": "ancien", "nom": "DJ Max", "categorie": "DJ / Musiciens", "telephone": "", "email": ""})
+    carnet.selectionner("ancien")
+
+    assert carnet.trouver(traiteur)["specialite"] == "Cuisine orientale"
+    assert carnet.trouver(magicien)["specialite"] == ""
+    assert carnet.trouver("ancien")["specialite"] == ""
+
+
 def test_doublons_reconnus_par_nom_et_contacts():
     assert meme_fiche({"nom": "Saveurs d’Orient", "telephone": "06 12 34 56 78"}, {"nom": "saveurs d'orient", "telephone": "0612345678"})
     assert meme_fiche({"nom": "DJ Max", "email": "max@dj.fr"}, {"nom": "DJ Max", "telephone": "0600000000"})

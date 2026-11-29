@@ -8,7 +8,7 @@ from donnees.dossiers import libelle_dossier
 from donnees.dossiers import supprimer as supprimer_dossier
 from metier.devis import date_lisible
 from metier.invites import entier
-from metier.rgpd import PERIMETRES_IMAGE, TEXTE_CONSENTEMENT_SANTE, consentement, exporter
+from metier.rgpd import PERIMETRES_IMAGE, TEXTE_CONSENTEMENT_SANTE, consentement, consentement_a_renouveler, exporter
 from textes import CHAMPS_LISTES, SOURCES_ECHANGE, formater_nom
 from ui import design
 from ui.commun import FORMAT_DATE, OUI_NON, lire_date, personnes_du_dossier, texte_vers_liste
@@ -181,6 +181,16 @@ class VueFiche(Vue):
 
         if accord:
             st.caption(f"{'Accordé' if accord['accorde'] else 'Retiré'} le {date_lisible(accord['date'])}.")
+
+        if consentement_a_renouveler(donnees):
+            st.info(
+                "Cet accord a été donné pour le traiteur uniquement. Pour partager aussi les allergies avec le pâtissier "
+                "ou le chocolatier, demandez au client puis renouvelez l'accord.", icon=":material/update:"
+            )
+
+            if st.button("Le client accepte aussi pour le pâtissier", icon=":material/check:"):
+                self.ctx.fiche_evenement.definir_consentement("consentement_sante", consentement(True))
+                st.rerun()
 
         if donnees["allergies_interdits"] and not accorde:
             st.warning(
