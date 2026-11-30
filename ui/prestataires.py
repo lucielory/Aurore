@@ -1,7 +1,7 @@
 import streamlit as st
 
 from donnees.dossiers import libelle_dossier
-from metier.accueil import doubles_reservations
+from metier.accueil import clients_par_prestataire, doubles_reservations
 from metier.devis import date_lisible
 from metier.prestataires import (
     CATEGORIES,
@@ -14,7 +14,7 @@ from metier.prestataires import (
 )
 from textes import montant, pluriel
 from ui import composants, design
-from ui.commun import AUCUN, FORMAT_DATE, ICONES_STATUT
+from ui.commun import AUCUN, FORMAT_DATE, ICONES_STATUT, ouvrir_dossier
 from ui.contexte import Vue
 
 
@@ -47,6 +47,91 @@ def tarif_du_dossier(prestataire):
         return f":material/euro: ~{montant(prestataire['tarif_indicatif'])} pour ce dossier" + (f" ({general})" if general else "")
 
     return f":material/euro: {general} · total à définir" if general else ""
+
+
+class VueCarnetCommun(Vue):
+    """Tous les prestataires, quand aucun client n'est ouvert."""
+
+    def afficher_fiche(self, prestataire, clients):
+        with st.container(border=True):
+            details = [
+                texte for texte in [
+                    f":material/person: {prestataire.get('contact')}" if prestataire.get("contact") else "",
+                    f":material/euro: ~{montant(prestataire['tarif_indicatif'])}" if prestataire.get("tarif_indicatif") else ""
+                ] if texte
+            ]
+            st.markdown(f"**{prestataire['nom']}**")
+
+            if details:
+                st.caption(" · ".join(details))
+
+            if prestataire.get("notes"):
+                st.markdown(f":material/notes: {prestataire['notes']}")
+
+            composants.afficher_boutons_contact(prestataire.get("telephone"), prestataire.get("email"), prestataire.get("lien"))
+
+            if not clients:
+                st.caption("Choisi par aucun client pour l'instant.")
+
+            for client in clients:
+                st.button(
+                    f"{client['dossier']} · {client['statut']}", icon=":material/folder_open:", type="tertiary",
+                    key=f"carnet_{prestataire['id']}_{client['dossier_id']}",
+                    on_click=ouvrir_dossier, args=(client["dossier_id"], "prestataires")
+                )
+
+
+    def afficher_ajout(self):
+        with st.expander("Ajouter au carnet commun", icon=":material/add:"):
+            with st.form("form_carnet_commun", clear_on_submit=True):
+                gauche, droite = st.columns(2)
+                nom = gauche.text_input("Nom")
+                categorie = droite.selectbox("Catégorie", CATEGORIES)
+                contact = gauche.text_input("Personne à contacter")
+                telephone = droite.text_input("Téléphone (ex : 06 12 34 56 78)")
+                email = gauche.text_input("Email")
+                lien = droite.text_input("Site ou Instagram (lien complet)")
+                tarif = gauche.number_input("Tarif indicatif (€)", min_value=0, step=100)
+                notes = st.text_area("Notes (spécialités, disponibilités, impressions…)", height=68)
+
+                if st.form_submit_button("Ajouter au carnet") and nom:
+                    self.ctx.annuaire.ajouter({
+                        "nom": nom, "categorie": categorie, "contact": contact, "telephone": telephone,
+                        "email": email, "lien": lien, "tarif_indicatif": tarif, "notes": notes
+                    })
+                    st.rerun()
+
+
+    def afficher_carnet(self):
+        design.grand_titre("Prestataires", intro="Votre carnet commun à tous les clients. Ouvrez un client pour voir ceux qu'il a choisis.")
+        clients = clients_par_prestataire()
+        recherche, filtre = st.columns([3, 2], vertical_alignment="bottom")
+        texte = recherche.text_input("Rechercher un prestataire", placeholder="Nom, notes…").strip().lower()
+        categories = filtre.multiselect("Catégories", CATEGORIES, placeholder="Toutes")
+
+        prestataires = [
+            prestataire for prestataire in self.ctx.annuaire.prestataires
+            if (not categories or prestataire["categorie"] in categories)
+            and texte in f"{prestataire['nom']} {prestataire.get('notes') or ''}".lower()
+        ]
+        st.caption(pluriel(len(prestataires), "prestataire"))
+
+        if not self.ctx.annuaire.prestataires:
+            design.vide("Le carnet est vide. Ajoutez un premier prestataire ci-dessous.")
+
+        # Une catégorie inconnue (venue d'une autre version) reste affichée, à la fin
+        inconnues = sorted({prestataire["categorie"] for prestataire in prestataires} - set(CATEGORIES))
+
+        for categorie in CATEGORIES + inconnues:
+            membres = sorted((p for p in prestataires if p["categorie"] == categorie), key=lambda p: p["nom"].lower())
+
+            if membres:
+                design.titre_section(categorie)
+
+                for prestataire in membres:
+                    self.afficher_fiche(prestataire, clients.get(prestataire["id"], []))
+
+        self.afficher_ajout()
 
 
 class VuePrestataires(Vue):
