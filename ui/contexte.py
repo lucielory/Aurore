@@ -70,9 +70,8 @@ class Contexte:
         if self.acces.par_lien:
             return self.acces.dossier_id if self.acces.dossier_id in self.dossiers else None
 
-        # Aucun client ouvert par défaut : l'organisateur en choisit un dans Clients, la recherche ou le menu
         if st.session_state.get("dossier_actif") not in self.dossiers:
-            st.session_state.dossier_actif = None
+            st.session_state.dossier_actif = next(iter(self.dossiers), None)
 
         return st.session_state.dossier_actif
 
