@@ -719,6 +719,26 @@ a:focus-visible {
     fill: var(--gris);
 }
 
+/* Noms des invités au survol d'une table */
+.plan { overflow: visible; }
+
+.plan .plan-bulle {
+    display: none;
+    pointer-events: none;
+}
+
+.plan g:hover > .plan-bulle { display: inline; }
+
+.plan-bulle rect {
+    fill: var(--prune);
+    filter: drop-shadow(0 4px 8px rgba(71, 26, 48, 0.3));
+}
+
+.plan .plan-bulle text {
+    font-size: 12px;
+    fill: var(--blanc);
+}
+
 /* Palette du moodboard */
 
 .palette {
