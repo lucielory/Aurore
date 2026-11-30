@@ -14,7 +14,6 @@ from textes import (
     LIBELLES_PROFIL,
     LIBELLES_SECTIONS,
     ONGLETS,
-    PAGES_GLOBALES,
     PAGES_SANS_DOSSIER,
     message_erreur,
     noms_courts,
@@ -23,7 +22,6 @@ from textes import (
 from ui import design
 from ui.accueil import VueAccueil
 from ui.budget import VueBudget
-from ui.clients import VueClients
 from ui.commun import (
     ESPACES,
     PROFILS_ACTIFS,
@@ -31,12 +29,10 @@ from ui.commun import (
     SECTIONS_ACTIVES,
     afficher_tuiles,
     details_dossier,
-    fermer_dossier,
     nouveau_dossier,
     ouvrir_messages,
     ouvrir_nouveau_dossier,
     ouvrir_onglet,
-    pages_du_menu,
 )
 from ui.connexion import VueConnexion
 from ui.contexte import Vue
@@ -49,7 +45,7 @@ from ui.inspiration import VueInspiration
 from ui.invites import VueInvites
 from ui.messages import VueMessages
 from ui.planning import VuePlanning
-from ui.prestataires import VueCarnetCommun, VuePrestataires
+from ui.prestataires import VuePrestataires
 from ui.vues_partagees import VuesPartagees
 
 
@@ -68,27 +64,15 @@ class InterfaceUtilisateur(Vue):
 
     def afficher_choix_dossier(self):
         identifiants = list(self.ctx.dossiers)
-        ouverte = self.page_ouverte()
 
         with st.container(key="menu-dossier"):
             choix = st.selectbox(
-                "Dossier", identifiants, index=identifiants.index(self.ctx.dossier_id) if self.ctx.dossier_id else None,
-                placeholder="Choisir un client…", label_visibility="collapsed",
+                "Dossier", identifiants, index=identifiants.index(self.ctx.dossier_id), label_visibility="collapsed",
                 format_func=lambda dossier_id: libelle_court(self.ctx.dossiers[dossier_id])
             )
 
-            if self.ctx.dossier_id:
-                st.button(
-                    "Fermer ce client", icon=":material/close:", type="tertiary", key="fermer_dossier",
-                    on_click=fermer_dossier, args=(ouverte if ouverte in PAGES_GLOBALES else "accueil",)
-                )
-
-        if choix and choix != self.ctx.dossier_id:
+        if choix != self.ctx.dossier_id:
             st.session_state.dossier_actif = choix
-
-            if ouverte in PAGES_SANS_DOSSIER:
-                ouvrir_onglet(ORGANISATEUR, "fiche")
-
             st.rerun()
 
 
@@ -98,7 +82,7 @@ class InterfaceUtilisateur(Vue):
             bind="query-params", required=True, label_visibility="collapsed"
         )
 
-        if self.ctx.profil == PRESTATAIRE and self.ctx.dossier_id and self.ctx.carnet.prestataires:
+        if self.ctx.profil == PRESTATAIRE and self.ctx.carnet.prestataires:
             nom = st.selectbox(
                 "Prestataire", [prestataire["nom"] for prestataire in self.ctx.carnet.prestataires],
                 key="prestataire_actif", label_visibility="collapsed"
@@ -106,18 +90,13 @@ class InterfaceUtilisateur(Vue):
             self.ctx.prestataire = self.ctx.carnet.trouver_par_nom(nom)
 
 
-    def pages_du_menu(self):
-        return pages_du_menu(self.ctx.profil, bool(self.ctx.dossier_id))
-
-
     def page_ouverte(self):
-        pages = self.pages_du_menu() or ESPACES[self.ctx.profil]
-        libelles = {ONGLETS[onglet]: onglet for onglet in pages}
-        return libelles.get(st.session_state.get(f"onglets_{self.ctx.profil}"), pages[0])
+        libelles = {ONGLETS[onglet]: onglet for onglet in ESPACES[self.ctx.profil]}
+        return libelles.get(st.session_state.get(f"onglets_{self.ctx.profil}"), ESPACES[self.ctx.profil][0])
 
 
     def compteur_menu(self, onglet):
-        if onglet != "messages" or not self.ctx.dossier_id:
+        if onglet != "messages":
             return ""
 
         a_valider = len(self.ctx.messagerie.par_statut(*MODIFIABLES))
@@ -127,13 +106,11 @@ class InterfaceUtilisateur(Vue):
     def afficher_navigation(self):
         ouverte = self.page_ouverte()
 
-        for onglet in self.pages_du_menu():
-            # Accueil et Clients portent sur tous les dossiers : y aller ferme le client ouvert
-            ferme = self.ctx.profil == ORGANISATEUR and onglet in PAGES_SANS_DOSSIER
+        for onglet in ESPACES[self.ctx.profil]:
             st.button(
                 sans_icone(ONGLETS[onglet]) + self.compteur_menu(onglet), icon=icone(ONGLETS[onglet]), key=f"menu_{onglet}", width="stretch",
                 type="primary" if onglet == ouverte else "secondary",
-                on_click=fermer_dossier if ferme else ouvrir_onglet, args=(onglet,) if ferme else (self.ctx.profil, onglet)
+                on_click=ouvrir_onglet, args=(self.ctx.profil, onglet)
             )
 
 
@@ -241,28 +218,11 @@ class InterfaceUtilisateur(Vue):
             nouveau_dossier()
 
 
-    def afficher_sans_dossier(self):
-        if self.ctx.profil != ORGANISATEUR:
-            design.vide("Revenez à la vue Organisateur et ouvrez un client pour voir ce qu'il voit.")
-            return
-
-        afficheurs = {
-            "accueil": VueAccueil(self.ctx).afficher_tableau_de_bord,
-            "liste_clients": VueClients(self.ctx).afficher_clients,
-            "prestataires": VueCarnetCommun(self.ctx).afficher_carnet
-        }
-
-        with st.container(key="page"):
-            self.afficher_section(afficheurs[self.page_ouverte()])
-
-
     def afficher_premier_dossier(self):
         titre, intro = ACCUEILS[ORGANISATEUR]
         design.afficher_html(design.logo_html())
         design.grand_titre(titre, salutation(), intro)
         afficher_tuiles("tuiles", ouvrir_nouveau_dossier)
-        # Sans aucun dossier, l'accueil n'est pas accessible : on garde ici le moyen de remettre la démonstration
-        VueAccueil(self.ctx).afficher_demo()
 
 
     def lancer(self):
@@ -273,18 +233,13 @@ class InterfaceUtilisateur(Vue):
 
             self.ctx.appliquer_lien()
 
-        if not self.ctx.dossiers:
+        if not self.ctx.dossier_id:
             self.afficher_premier_dossier()
             self.ouvrir_dialogue_si_demande()
             return
 
         self.afficher_menu()
         profil = self.ctx.profil
-
-        if not self.ctx.dossier_id:
-            self.afficher_sans_dossier()
-            self.ouvrir_dialogue_si_demande()
-            return
 
         if profil == PRESTATAIRE and not self.ctx.prestataire:
             design.vide("Aucun prestataire dans le carnet : ajoutez-en depuis l'espace Organisateur (onglet Prestataires).")
@@ -311,7 +266,6 @@ class InterfaceUtilisateur(Vue):
 
             self.afficher_page({
                 "accueil": VueAccueil(self.ctx).afficher_tableau_de_bord,
-                "liste_clients": VueClients(self.ctx).afficher_clients,
                 "recap": VuesPartagees(self.ctx).afficher_recap_client,
                 "budget_client": VuesPartagees(self.ctx).afficher_budget_client,
                 "invitations": VuesPartagees(self.ctx).afficher_invitations,
