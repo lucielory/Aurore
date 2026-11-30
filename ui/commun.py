@@ -172,6 +172,8 @@ def ouvrir_dossier(dossier_id, onglet="fiche", section=None):
 
 def fermer_dossier(onglet="accueil"):
     st.session_state.dossier_actif = None
+    # Le menu « Accueil » ramène toujours au tableau de bord, même depuis la liste d'une carte
+    st.session_state.accueil_liste = None
     ouvrir_onglet(ORGANISATEUR, onglet)
 
 

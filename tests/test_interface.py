@@ -349,12 +349,44 @@ def test_rechercher_un_dossier_l_ouvre():
     assert page.session_state["onglets_organisateur"] == ONGLETS["fiche"]
 
 
-def test_une_carte_de_l_accueil_ouvre_la_bonne_page():
+def test_une_carte_de_l_accueil_ouvre_la_liste_puis_le_detail():
     page = nouvelle_page(onglet="accueil").run()
     page.button(key="ouvrir_paiements").click().run()
+    lignes = [bouton for bouton in page.button if (bouton.key or "").startswith("voir_paiements_")]
+
+    # La liste de tous les paiements, sans quitter l'accueil
+    assert not page.exception
+    assert lignes and page.session_state["onglets_organisateur"] == ONGLETS["accueil"]
+
+    lignes[0].click().run()
+    assert any(texte.value.startswith("**Montant**") for texte in page.markdown)
+
+    # Retour à la liste, puis de nouveau le détail et l'ouverture du budget du client
+    page.button(key="retour_liste").click().run()
+    assert any((bouton.key or "").startswith("voir_paiements_") for bouton in page.button)
+
+    page.button(key="voir_paiements_0").click().run()
+    page.button(key="detail_budget").click().run()
 
     assert not page.exception
     assert page.session_state["onglets_organisateur"] == ONGLETS["budget"]
+    assert page.session_state["accueil_liste"] is None
+
+
+@pytest.mark.parametrize("carte", ["rdv", "dossiers", "conflits"])
+def test_chaque_carte_montre_sa_liste_et_le_detail_de_chaque_element(carte):
+    page = nouvelle_page(onglet="accueil").run()
+    page.button(key=f"ouvrir_{carte}").click().run()
+    nombre = sum((bouton.key or "").startswith(f"voir_{carte}_") for bouton in page.button)
+
+    for index in range(nombre):
+        page.button(key=f"voir_{carte}_{index}").click().run()
+        assert not page.exception
+        page.button(key="retour_liste").click().run()
+
+    page.button(key="retour_accueil").click().run()
+    assert not page.exception
+    assert page.button(key="ouvrir_conflits")
 
 
 def test_le_nom_de_l_organisateur_est_affiche(monkeypatch):
