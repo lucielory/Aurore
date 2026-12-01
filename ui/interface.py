@@ -7,6 +7,7 @@ from donnees.dossiers import libelle_court
 from llm.agent import PROFILS
 from metier.devis import date_lisible
 from metier.messages import MODIFIABLES, detecter_messages
+from metier.statistiques import statistiques_du_client
 from textes import (
     ACCUEILS,
     CHAMPS_DOSSIER_PRESTATAIRE,
@@ -50,6 +51,7 @@ from ui.invites import VueInvites
 from ui.messages import VueMessages
 from ui.planning import VuePlanning
 from ui.prestataires import VueCarnetCommun, VuePrestataires
+from ui.statistiques import VueStatistiques
 from ui.vues_partagees import VuesPartagees
 
 
@@ -167,11 +169,14 @@ class InterfaceUtilisateur(Vue):
         donnees = self.ctx.fiche_evenement.donnees
         profil = self.ctx.profil
         invites = donnees["nombre_invites"]
-        design.entete_dossier(
-            noms_courts(donnees["noms"]) or "Dossier sans nom",
-            [date_lisible(donnees["date"]), libelle_evenement(donnees), donnees["lieu"], pluriel(invites, "invité") if invites else ""],
-            compte_a_rebours(jours_restants(donnees["date"]))
-        )
+        details = [date_lisible(donnees["date"]), libelle_evenement(donnees), donnees["lieu"], pluriel(invites, "invité") if invites else ""]
+
+        # L'avancement est un outil de pilotage de l'organisateur : ni le client ni le prestataire ne le voient
+        if profil == ORGANISATEUR:
+            avancement = statistiques_du_client(self.ctx.dossier_id, self.ctx.annuaire)
+            details.append(f"Avancement {avancement['avancement']} % · {avancement['etat'].lower()}")
+
+        design.entete_dossier(noms_courts(donnees["noms"]) or "Dossier sans nom", details, compte_a_rebours(jours_restants(donnees["date"])))
         affichage = {**donnees, "type_evenement": libelle_evenement(donnees)}
 
         with st.expander("Récapitulatif du dossier"):
@@ -249,7 +254,8 @@ class InterfaceUtilisateur(Vue):
         afficheurs = {
             "accueil": VueAccueil(self.ctx).afficher_tableau_de_bord,
             "liste_clients": VueClients(self.ctx).afficher_clients,
-            "prestataires": VueCarnetCommun(self.ctx).afficher_carnet
+            "prestataires": VueCarnetCommun(self.ctx).afficher_carnet,
+            "statistiques": VueStatistiques(self.ctx).afficher_statistiques
         }
 
         with st.container(key="page"):
@@ -312,6 +318,7 @@ class InterfaceUtilisateur(Vue):
             self.afficher_page({
                 "accueil": VueAccueil(self.ctx).afficher_tableau_de_bord,
                 "liste_clients": VueClients(self.ctx).afficher_clients,
+                "statistiques": VueStatistiques(self.ctx).afficher_statistiques,
                 "recap": VuesPartagees(self.ctx).afficher_recap_client,
                 "budget_client": VuesPartagees(self.ctx).afficher_budget_client,
                 "invitations": VuesPartagees(self.ctx).afficher_invitations,
