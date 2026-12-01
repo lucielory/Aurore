@@ -21,7 +21,7 @@ Application Streamlit, en Python.
 | **Invités** | La liste (avec l'adresse postale), l'import de contacts avec aperçu, les faire-parts (par message ou par courrier, avec le fichier d'adresses pour l'imprimeur) et le récapitulatif pour le traiteur. |
 | **Inspiration & galerie** | Le moodboard (ambiance, palette, mots-clés et images libres de droits avec leurs crédits), les photos taguées décor / avec personnes, le droit à l'image, les avis. |
 
-La barre latérale permet de changer de dossier et d'en créer un nouveau (Mariage, Baby shower, Anniversaire, Entreprise ou Autre). Un dossier Entreprise a ses propres champs : entreprise cliente, format, matériel technique et facturation ; la facturation reste interne et n'est jamais montrée aux prestataires. Changer le type d'un dossier demande une confirmation : les champs propres à l'ancien type sont masqués, pas supprimés. La zone de saisie en bas de page comprend le langage naturel : « ajoute une dégustation jeudi 14h ».
+La barre latérale permet de changer de dossier et d'en créer un nouveau (Mariage, Baby shower, Anniversaire, Entreprise ou Autre). Un dossier Entreprise a ses propres champs : entreprise cliente, format et facturation ; la facturation reste interne et n'est jamais montrée aux prestataires. Le matériel technique (vidéoprojecteur pour un diaporama, sono et micros, éclairage, piste lumineuse…) se note pour tous les types d'événements. Changer le type d'un dossier demande une confirmation : les champs propres à l'ancien type sont masqués, pas supprimés. La zone de saisie en bas de page comprend le langage naturel : « ajoute une dégustation jeudi 14h ».
 
 ### Vues partagées, en lecture seule
 
@@ -68,7 +68,7 @@ Dans `config/features.py`. Un module désactivé n'apparaît pas dans l'interfac
 | Flag | Défaut | Rôle |
 |---|---|---|
 | `INSTAGRAM_FEEDBACK` | `True` | Publication Instagram des photos autorisées et des avis transformés en cartes témoignage |
-| `PINTEREST_MOODBOARD_AUTO` | `False` | Liens Pinterest générés pour le moodboard |
+| `PINTEREST_MOODBOARD_AUTO` | `True` | Liens Pinterest générés pour le moodboard |
 | `MOODBOARD_IMAGES` | `True` | Images libres de droits (Openverse) dans le moodboard et son PDF |
 | `DIGITAL_EVENT_REPRESENTATION` | `True` | Salle en 3D |
 | `WHATSAPP_AUTO_SEND` | `False` | Réservé : aucun envoi automatique n'existe et ce flag doit rester à `False` |

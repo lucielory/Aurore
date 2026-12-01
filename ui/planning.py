@@ -21,7 +21,7 @@ from metier.jour_j import (
     personnes,
 )
 from metier.messages import fiche_publique
-from metier.rgpd import CATEGORIE_DONNEES_SANTE, recap_anonyme, recap_sans_sante, sante_partageable
+from metier.rgpd import recap_anonyme, recap_sans_sante, recoit_donnees_sante, sante_partageable
 from metier.salle import EMPLACEMENTS, MARGE, chevauchements, couleurs_salle, disposer, tables_necessaires
 from metier.salle import emplacement as emplacement_dans_la_salle
 from textes import CHOIX_TYPE_RDV, date_longue, pluriel
@@ -45,7 +45,7 @@ class VuePlanning(Vue):
             historique, budget, fiche = [], [], fiche_publique(self.ctx.prestataire)
         else:
             fiche = self.ctx.carnet.trouver_par_nom(rdv["avec"])
-            besoin_sante = type_rdv(rdv) == "Dégustation" or bool(fiche and fiche["categorie"] == CATEGORIE_DONNEES_SANTE)
+            besoin_sante = type_rdv(rdv) == "Dégustation" or recoit_donnees_sante(fiche)
             avec_sante = besoin_sante and sante_partageable(self.ctx.fiche_evenement.donnees)
             donnees_evenement = self.ctx.fiche_evenement.infos_sans_historique(avec_sante=avec_sante)
             historique, budget = self.ctx.fiche_evenement.donnees["historique"], self.ctx.budget.resume()

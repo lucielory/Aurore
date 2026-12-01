@@ -19,7 +19,7 @@ TYPES_MESSAGE = {
     "rappel_rdv": "Rappel de rendez-vous",
     "rappel_paiement": "Rappel de paiement",
     "envoi_devis": "Envoi du devis",
-    "recap_traiteur": "Récapitulatif invités pour le traiteur",
+    "recap_traiteur": "Récapitulatif invités pour le traiteur ou le pâtissier",
     "envoi_moodboard": "Envoi du moodboard",
     "demande_droit_image": "Demande d'autorisation de droit à l'image",
     "demande_avis": "Demande d'avis après l'événement",
@@ -61,7 +61,10 @@ def destinataire_prestataire(prestataire: dict) -> dict:
 
 
 def fiche_publique(prestataire: dict) -> dict:
-    return {"nom": prestataire["nom"], "categorie": prestataire["categorie"], "statut": prestataire["statut"]}
+    return {
+        "nom": prestataire["nom"], "categorie": prestataire["categorie"],
+        "specialite": prestataire.get("specialite", ""), "statut": prestataire["statut"]
+    }
 
 
 def destinataire_clients(donnees_evenement: dict) -> dict:

@@ -63,6 +63,28 @@ def element_svg(element):
     return f'<rect class="plan-zone" x="{x - largeur / 2}" y="{y - profondeur / 2}" width="{largeur}" height="{profondeur}" rx="3"/>{texte}'
 
 
+NOMS_DANS_LA_BULLE = 10
+
+HAUTEUR_LIGNE_BULLE = 17
+
+
+def bulle_svg(table):
+    """Les noms des invités, affichés au survol de la table (en CSS : marche aussi là où l'info-bulle native ne s'affiche pas)."""
+    noms = table["invites"] or ["Personne pour l'instant"]
+    lignes = noms[:NOMS_DANS_LA_BULLE] + ([f"+ {len(noms) - NOMS_DANS_LA_BULLE} autres"] if len(noms) > NOMS_DANS_LA_BULLE else [])
+    largeur = 24 + 7 * max(len(ligne) for ligne in lignes)
+    hauteur = 12 + HAUTEUR_LIGNE_BULLE * len(lignes)
+    x, y = table["x"], table["y"]
+    # Au-dessus de la table, ou en dessous pour la première rangée
+    haut = y - table["profondeur"] / 2 - 8 - hauteur
+    haut = haut if haut >= 0 else y + table["profondeur"] / 2 + 8
+    textes = "".join(
+        f'<text x="{x}" y="{haut + 6 + HAUTEUR_LIGNE_BULLE * (index + 1) - 4}">{escape(ligne)}</text>' for index, ligne in enumerate(lignes)
+    )
+
+    return f'<g class="plan-bulle"><rect x="{x - largeur / 2}" y="{haut}" width="{largeur}" height="{hauteur}" rx="6"/>{textes}</g>'
+
+
 def table_svg(table):
     x, y, largeur, profondeur = table["x"], table["y"], table["largeur"], table["profondeur"]
     classe = "plan-table pleine" if table["occupees"] >= table["places"] else "plan-table"
@@ -76,14 +98,16 @@ def table_svg(table):
     return (
         f"<g><title>{noms}</title>{forme}"
         f'<text class="plan-texte" x="{x}" y="{y - 2}">{escape(table["nom"])}</text>'
-        f'<text class="plan-compte" x="{x}" y="{y + 15}">{table["occupees"]}/{table["places"]}</text></g>'
+        f'<text class="plan-compte" x="{x}" y="{y + 15}">{table["occupees"]}/{table["places"]}</text>{bulle_svg(table)}</g>'
     )
 
 
 def plan_salle_html(disposition):
     largeur, profondeur = disposition["largeur"], disposition["profondeur"]
     dessins = {"table": table_svg, "element": element_svg}
-    morceaux = "".join(dessins[objet["genre"]](objet) for objet in disposition["objets"])
+    # Les éléments (buffet, piste…) d'abord : la bulle d'une table passe ainsi par-dessus
+    objets = sorted(disposition["objets"], key=lambda objet: objet["genre"] == "table")
+    morceaux = "".join(dessins[objet["genre"]](objet) for objet in objets)
 
     return (
         f'<svg class="plan" viewBox="0 0 {largeur} {profondeur}" role="img" aria-label="Plan de salle">'

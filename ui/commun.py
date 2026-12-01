@@ -13,7 +13,7 @@ from config.evenements import (
 from config.profils import CLIENTS, ORGANISATEUR, PRESTATAIRE
 from donnees.dossiers import creer as creer_dossier
 from metier.invites import GROUPES, REGIMES, STATUTS_INVITE
-from textes import LIBELLES_SECTIONS, ONGLETS, pluriel
+from textes import LIBELLES_SECTIONS, ONGLETS, PAGES_GLOBALES, PAGES_SANS_DOSSIER, pluriel
 from ui.design import sans_icone
 
 
@@ -55,9 +55,12 @@ PROFILS_ACTIFS = {CLIENTS: features.CLIENT_PORTAL, PRESTATAIRE: features.VENDOR_
 
 INFOS_PAR_CATEGORIE = {
     "Traiteur": {"allergies", "invites", "tables"},
+    "Pâtisserie / Chocolaterie": {"allergies", "couverts"},
     "DJ / Musiciens": {"musique"},
     "Domaine / Salle": {"couverts", "technique"},
-    "Audiovisuel / Technique": {"technique"}
+    "Audiovisuel / Technique": {"technique"},
+    # Noms par table (marque-places) et exemplaires à prévoir : pas de données de santé, pas d'accord nécessaire
+    "Papeterie / Imprimeur": {"papeterie"}
 }
 
 
@@ -71,7 +74,9 @@ CONFIG_COLONNES_DEROULE = {
 
 
 ESPACES = {
-    ORGANISATEUR: ["accueil", "messages", "fiche", "planning", "prestataires", "budget", "invites", "inspiration"],
+    ORGANISATEUR: [
+        "accueil", "liste_clients", "messages", "fiche", "planning", "prestataires", "budget", "invites", "inspiration", "statistiques"
+    ],
     CLIENTS: ["recap", "budget_client", "invitations", "discussion"],
     PRESTATAIRE: ["discussion", "evenement", "agenda_prestataire", "devis_prestataire"]
 }
@@ -148,6 +153,15 @@ def details_dossier(donnees, prive=True):
 DELAI_BRIEFING_AUTOMATIQUE = timedelta(hours=24)
 
 
+def pages_du_menu(profil, avec_dossier):
+    if not avec_dossier:
+        # Sans client ouvert : seulement les pages qui portent sur tous les dossiers
+        return [onglet for onglet in ESPACES[profil] if onglet in PAGES_GLOBALES]
+
+    # Client ouvert : les pages sur tous les dossiers (Clients, Statistiques) quittent le menu, sauf l'accueil
+    return [onglet for onglet in ESPACES[profil] if onglet == "accueil" or onglet not in PAGES_SANS_DOSSIER]
+
+
 def ouvrir_onglet(profil, onglet, section=None):
     st.session_state[f"onglets_{profil}"] = ONGLETS[onglet]
 
@@ -162,6 +176,13 @@ def ouvrir_messages(profil):
 def ouvrir_dossier(dossier_id, onglet="fiche", section=None):
     st.session_state.dossier_actif = dossier_id
     ouvrir_onglet(ORGANISATEUR, onglet, section)
+
+
+def fermer_dossier(onglet="accueil"):
+    st.session_state.dossier_actif = None
+    # Le menu « Accueil » ramène toujours au tableau de bord, même depuis la liste d'une carte
+    st.session_state.accueil_liste = None
+    ouvrir_onglet(ORGANISATEUR, onglet)
 
 
 def heure_rdv(rdv, avec_jour=False):

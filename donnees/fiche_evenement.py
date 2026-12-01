@@ -18,7 +18,10 @@ CHAMPS_POUR_PRESTATAIRE = [
 ]
 
 
-CHAMPS_PROTEGES = {"historique", "demo", *CHAMPS_CONSENTEMENT}
+# Ce que le client paie à l'organisatrice : interne, ni envoyé à l'IA ni modifiable par elle
+CHAMPS_HONORAIRES = ("honoraires", "honoraires_encaisses")
+
+CHAMPS_PROTEGES = {"historique", "demo", *CHAMPS_CONSENTEMENT, *CHAMPS_HONORAIRES}
 
 
 def renseigne(valeur: int | list[str] | str | None) -> bool:
@@ -44,6 +47,8 @@ class FicheEvenement:
             "historique": [],
             "consentement_sante": None,
             "droit_image": [],
+            "honoraires": None,
+            "honoraires_encaisses": None,
             **champs_par_defaut()
         }
         self.charger()
@@ -89,8 +94,14 @@ class FicheEvenement:
     def changer_type(self, cle_type: str) -> None:
         self.remplacer({"type_evenement": TYPES_EVENEMENT[cle_type]["libelle"]})
 
-    def definir_consentement(self, cle: str, valeur: dict) -> None:
+    def definir_consentement(self, cle: str, valeur: dict | list[dict]) -> None:
+        # Un dict pour le consentement santé, une liste (une ligne par personne) pour le droit à l'image
         self.donnees[cle] = valeur
+        self.sauvegarder()
+
+    def definir_honoraires(self, montant: float | None, encaisse: float | None) -> None:
+        self.donnees["honoraires"] = montant or None
+        self.donnees["honoraires_encaisses"] = encaisse or None
         self.sauvegarder()
 
     def ajouter_prestataire(self, description: str) -> None:

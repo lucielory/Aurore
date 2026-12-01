@@ -719,6 +719,26 @@ a:focus-visible {
     fill: var(--gris);
 }
 
+/* Noms des invités au survol d'une table */
+.plan { overflow: visible; }
+
+.plan .plan-bulle {
+    display: none;
+    pointer-events: none;
+}
+
+.plan g:hover > .plan-bulle { display: inline; }
+
+.plan-bulle rect {
+    fill: var(--prune);
+    filter: drop-shadow(0 4px 8px rgba(71, 26, 48, 0.3));
+}
+
+.plan .plan-bulle text {
+    font-size: 12px;
+    fill: var(--blanc);
+}
+
 /* Palette du moodboard */
 
 .palette {
@@ -939,9 +959,16 @@ a:focus-visible {
     color: var(--dore-texte);
 }
 
+/* Une image par type d'événement (clés de config/evenements.py) */
 .vignette.mariage { background-image: url("app/static/mariage.jpg"); }
 
-.vignette.fete { background-image: url("app/static/fete.jpg"); }
+.vignette.baby_shower { background-image: url("app/static/baby_shower.jpg"); }
+
+.vignette.anniversaire { background-image: url("app/static/anniversaire.jpg"); }
+
+.vignette.entreprise { background-image: url("app/static/entreprise.jpg"); }
+
+.vignette.autre { background-image: url("app/static/autre.jpg"); }
 
 .badge {
     display: inline-block;

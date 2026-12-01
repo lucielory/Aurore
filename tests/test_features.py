@@ -1,7 +1,7 @@
 from config import features
 from config.profils import CLIENTS, ORGANISATEUR, PRESTATAIRE
 from llm.outils import OUTILS_PAR_ESPACE
-from ui.commun import ESPACES
+from ui.commun import pages_du_menu
 from ui.interface import InterfaceUtilisateur
 
 
@@ -21,4 +21,6 @@ def test_vues_partagees_en_lecture_seule():
 
 
 def test_organisateur_garde_au_plus_huit_onglets():
-    assert len(ESPACES[ORGANISATEUR]) <= 8
+    # Le menu affiché, avec ou sans client ouvert, ne dépasse jamais 8 pages
+    assert len(pages_du_menu(ORGANISATEUR, avec_dossier=True)) <= 8
+    assert len(pages_du_menu(ORGANISATEUR, avec_dossier=False)) <= 8

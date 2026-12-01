@@ -134,12 +134,17 @@ def pluriel(nombre: float, singulier: str, forme_plurielle: str | None = None) -
     return f"{nombre} {singulier if nombre <= 1 else forme_plurielle or singulier + 's'}"
 
 
-PAGES_SANS_DOSSIER = {"accueil"}
+PAGES_SANS_DOSSIER = {"accueil", "liste_clients", "statistiques"}
+
+# Pages du menu quand aucun client n'est ouvert. « Prestataires » y montre alors tout le carnet commun.
+PAGES_GLOBALES = ["accueil", "liste_clients", "prestataires", "statistiques"]
 
 LIBELLES_PROFIL = {ORGANISATEUR: "Organisateur", CLIENTS: "Clients", PRESTATAIRE: "Prestataire"}
 
 ONGLETS = {
     "accueil": ":material/home: Accueil",
+    "liste_clients": ":material/contacts: Clients",
+    "statistiques": ":material/insights: Statistiques",
     "messages": ":material/mail: Messages",
     "fiche": ":material/folder_shared: Fiche client",
     "planning": ":material/event: Planning",
