@@ -21,6 +21,74 @@ SYMBOLES_RDV = {"Essayage": "checkroom", "Visite": "apartment", "Dégustation": 
 
 TEINTES_RDV = ["#C79A5B", "#8B2340", "#6F8F6A"]
 
+# Les 4 cartes de l'accueil : chacune ouvre la liste de ses éléments, puis le détail d'un élément
+LISTES_ACCUEIL = {
+    "rdv": "Rendez-vous aujourd'hui",
+    "dossiers": "Dossiers à traiter",
+    "paiements": "Paiements à suivre",
+    "conflits": "Conflits"
+}
+
+
+def messages_a_traiter(element):
+    return [
+        pluriel(element["a_valider"], "message à valider", "messages à valider") if element["a_valider"] else "",
+        pluriel(element["a_envoyer"], "message validé à envoyer", "messages validés à envoyer") if element["a_envoyer"] else "",
+        pluriel(element["relances"], "relance") if element["relances"] else "",
+        pluriel(element["a_preparer"], "message à préparer", "messages à préparer") if element["a_preparer"] else ""
+    ]
+
+
+def points_a_traiter(element):
+    points = [message for message in messages_a_traiter(element) if message]
+
+    if element["a_definir"]:
+        points.append(f"à définir : {', '.join(element['a_definir'])}")
+
+    if element["confirmations"]:
+        points.append(pluriel(len(element["confirmations"]), "confirmation attendue", "confirmations attendues"))
+
+    return points
+
+
+def elements_de_la_liste(cle, donnees):
+    if cle == "rdv":
+        return donnees["rdvs_du_jour"]
+
+    if cle == "dossiers":
+        return donnees["a_faire"]
+
+    if cle == "paiements":
+        return sorted(donnees["paiements"], key=lambda facture: facture["jours_restants"])
+
+    return (
+        [{"genre": "double", **double} for double in donnees["doubles_reservations"]]
+        + [{"genre": "chevauchement", "premier": premier, "second": second} for premier, second in donnees["conflits"]]
+    )
+
+
+def ouvrir_liste(cle):
+    st.session_state.accueil_liste = cle
+    st.session_state.accueil_detail = None
+
+
+def voir_element(index):
+    st.session_state.accueil_detail = index
+
+
+def retour_liste():
+    st.session_state.accueil_detail = None
+
+
+def retour_accueil():
+    ouvrir_liste(None)
+
+
+def ouvrir_depuis_accueil(dossier_id, onglet, section=None):
+    # En revenant plus tard sur l'accueil, on retrouve le tableau de bord, pas la liste
+    retour_accueil()
+    ouvrir_dossier(dossier_id, onglet, section)
+
 
 class VueAccueil(Vue):
     @staticmethod
@@ -100,12 +168,7 @@ class VueAccueil(Vue):
             design.vide("Rien en attente.")
 
         for element in elements:
-            messages = [
-                pluriel(element["a_valider"], "message à valider", "messages à valider") if element["a_valider"] else "",
-                pluriel(element["a_envoyer"], "message validé à envoyer", "messages validés à envoyer") if element["a_envoyer"] else "",
-                pluriel(element["relances"], "relance") if element["relances"] else "",
-                pluriel(element["a_preparer"], "message à préparer", "messages à préparer") if element["a_preparer"] else ""
-            ]
+            messages = messages_a_traiter(element)
 
             if any(messages):
                 with design.ligne(f"faire-{element['dossier_id']}"):
@@ -190,28 +253,182 @@ class VueAccueil(Vue):
                 )
 
 
-    @staticmethod
-    def destination(elements, onglet, section=None):
-        return {"au_clic": ouvrir_dossier, "arguments": (elements[0]["dossier_id"], onglet, section)} if elements else {}
-
-
     def afficher_cartes(self, donnees):
-        conflits = [premier for premier, _ in donnees["conflits"]]
-        nombre_conflits = len(conflits) + len(donnees["doubles_reservations"])
+        nombre_conflits = len(donnees["conflits"]) + len(donnees["doubles_reservations"])
         retards = any(facture["jours_restants"] < 0 for facture in donnees["paiements"])
-        a_traiter = donnees["a_faire"]
         cartes = [
-            ("rdv", "calendar_today", "", "Rendez-vous aujourd'hui", len(donnees["rdvs_du_jour"]), False,
-             self.destination(donnees["rdvs_du_jour"], "planning", "agenda")),
-            ("dossiers", "folder", "", "Dossiers à traiter", len(a_traiter), False, self.destination(a_traiter, "messages", "a_envoyer")),
-            ("paiements", "euro", "rose", "Paiements à suivre", len(donnees["paiements"]), retards, self.destination(donnees["paiements"], "budget", "budget")),
-            ("conflits", "warning" if nombre_conflits else "check", "rose" if nombre_conflits else "menthe", "Conflits", nombre_conflits,
-             bool(nombre_conflits), self.destination(conflits, "planning", "agenda"))
+            ("rdv", "calendar_today", "", len(donnees["rdvs_du_jour"]), False),
+            ("dossiers", "folder", "", len(donnees["a_faire"]), False),
+            ("paiements", "euro", "rose", len(donnees["paiements"]), retards),
+            ("conflits", "warning" if nombre_conflits else "check", "rose" if nombre_conflits else "menthe", nombre_conflits, bool(nombre_conflits))
         ]
 
-        for colonne, (cle, symbole, teinte, libelle, valeur, alerte, destination) in zip(st.columns(4), cartes, strict=True):
+        for colonne, (cle, symbole, teinte, valeur, alerte) in zip(st.columns(4), cartes, strict=True):
             with colonne:
-                design.carte(cle, symbole, teinte, libelle, valeur, alerte, **destination)
+                design.carte(cle, symbole, teinte, LISTES_ACCUEIL[cle], valeur, alerte, au_clic=ouvrir_liste, arguments=(cle,))
+
+
+    def resume(self, cle, element, maintenant):
+        """(titre, détail, état, classe de l'état) d'un élément, pour sa ligne dans la liste."""
+        if cle == "rdv":
+            return (
+                f"{heure_rdv(element)} · {element['titre']}",
+                f"{element['dossier']} · avec {element['avec'] or '—'} · {element['lieu'] or 'lieu à préciser'}",
+                self.etat_rdv(element, maintenant)[0].lower(), "attention"
+            )
+
+        if cle == "dossiers":
+            return element["dossier"], ", ".join(points_a_traiter(element)), "", "attention"
+
+        if cle == "paiements":
+            sens = "À encaisser auprès du client" if element["sens"] == "client" else "À régler au prestataire"
+            return (
+                f"{element['libelle']} · {montant(element['montant'])}", f"{sens} · {element['dossier']}",
+                sans_couleur(echeance_lisible(element["jours_restants"])).lower(), "alerte" if element["jours_restants"] < 0 else "attention"
+            )
+
+        if element["genre"] == "double":
+            return element["prestataire"], ", ".join(element["dossiers"]), f"réservé deux fois le {date_lisible(element['date'])}", "alerte"
+
+        premier, second = element["premier"], element["second"]
+        return (
+            f"{premier['titre']} et {second['titre']}",
+            f"{heure_rdv(premier, True)} {premier['dossier']} / {heure_rdv(second, True)} {second['dossier']}", "se chevauchent", "alerte"
+        )
+
+
+    def afficher_liste(self, cle, elements, maintenant):
+        st.button("Retour à l'accueil", icon=":material/arrow_back:", key="retour_accueil", type="tertiary", on_click=retour_accueil)
+        design.titre_section(f"{LISTES_ACCUEIL[cle]} ({len(elements)})")
+
+        if not elements:
+            design.vide("Rien pour l'instant.")
+
+        for index, element in enumerate(elements):
+            titre, detail, etat, classe = self.resume(cle, element, maintenant)
+
+            with design.ligne(f"liste-{cle}-{index}"):
+                design.texte_ligne(titre, detail, etat=etat, classe_etat=classe)
+                st.button("Voir", key=f"voir_{cle}_{index}", icon=":material/chevron_right:", type="tertiary", on_click=voir_element, args=(index,))
+
+
+    @staticmethod
+    def ligne_detail(libelle, valeur):
+        if valeur:
+            st.markdown(f"**{libelle}** : {valeur}")
+
+
+    @staticmethod
+    def bouton_ouvrir(libelle, cle, dossier_id, onglet, section=None, principal=True):
+        st.button(
+            libelle, key=cle, icon=":material/arrow_forward:", type="primary" if principal else "secondary",
+            on_click=ouvrir_depuis_accueil, args=(dossier_id, onglet, section)
+        )
+
+
+    def detail_rdv(self, rdv, maintenant):
+        design.titre_section(f":material/{SYMBOLES_RDV.get(rdv['type'], 'event')}: {rdv['titre']}")
+        self.ligne_detail("Client", rdv["dossier"])
+        self.ligne_detail("Quand", f"{heure_rdv(rdv, True)} · {pluriel(rdv.get('duree_minutes', 60), 'minute')} · {self.etat_rdv(rdv, maintenant)[0].lower()}")
+        self.ligne_detail("Avec", rdv["avec"] or "—")
+        self.ligne_detail("Lieu", rdv["lieu"] or "à préciser")
+
+        if rdv["avec"]:
+            self.ligne_detail("Confirmation", "reçue" if rdv.get("confirme") else "pas encore reçue")
+
+        if rdv.get("briefing"):
+            with st.expander("Briefing", expanded=True):
+                st.markdown(rdv["briefing"])
+
+        with st.container(horizontal=True):
+            self.bouton_ouvrir("Ouvrir l'agenda du client", "detail_agenda", rdv["dossier_id"], "planning", "agenda")
+
+            if rdv["avec"] and not rdv.get("confirme"):
+                st.button("Marquer confirmé", key="detail_confirmer", icon=":material/check:", on_click=self.confirmer_rdv, args=(rdv,))
+
+
+    def detail_dossier(self, element):
+        design.titre_section(f":material/folder: {element['dossier']}")
+        messages = [message for message in messages_a_traiter(element) if message]
+
+        if messages:
+            st.markdown("**Messages** : " + ", ".join(messages))
+            self.bouton_ouvrir("Ouvrir les messages", "detail_messages", element["dossier_id"], "messages", "a_envoyer")
+
+        if element["a_definir"]:
+            st.markdown(f"**À définir dans la fiche** : {', '.join(element['a_definir'])}")
+            self.bouton_ouvrir("Compléter la fiche", "detail_fiche", element["dossier_id"], "fiche", principal=not messages)
+
+        if element["confirmations"]:
+            st.markdown("**Rendez-vous à faire confirmer**")
+
+            for rdv in element["confirmations"]:
+                self.afficher_confirmation(rdv)
+
+
+    def detail_paiement(self, facture):
+        design.titre_section(f":material/euro: {facture['libelle']}")
+        self.ligne_detail("Montant", montant(facture["montant"]))
+        self.ligne_detail("Sens", "à encaisser auprès du client" if facture["sens"] == "client" else "à régler au prestataire")
+        self.ligne_detail("Client", facture["dossier"])
+        self.ligne_detail("Poste de budget", facture["poste"])
+        self.ligne_detail("Échéance", f"{date_lisible(facture['echeance'])} · {sans_couleur(echeance_lisible(facture['jours_restants'])).lower()}")
+        self.bouton_ouvrir("Ouvrir le budget du client", "detail_budget", facture["dossier_id"], "budget", "budget")
+
+
+    def detail_conflit(self, conflit):
+        if conflit["genre"] == "double":
+            design.titre_section(f":material/warning: {conflit['prestataire']} réservé deux fois")
+            st.markdown(f"Le **{date_lisible(conflit['date'])}**, pour :")
+            par_libelle = {libelle_dossier(fiche): dossier_id for dossier_id, fiche in self.ctx.dossiers.items()}
+
+            for index, libelle in enumerate(conflit["dossiers"]):
+                with design.ligne(f"double-detail-{index}"):
+                    design.texte_ligne(libelle)
+
+                    if libelle in par_libelle:
+                        self.bouton_ouvrir("Ouvrir ses prestataires", f"detail_double_{index}", par_libelle[libelle], "prestataires", "prestataires", False)
+
+            st.caption("Vérifiez avec le prestataire qu'il peut assurer les deux événements, ou choisissez-en un autre pour l'un des clients.")
+            return
+
+        design.titre_section(":material/warning: Deux rendez-vous se chevauchent")
+
+        for index, rdv in enumerate([conflit["premier"], conflit["second"]]):
+            with design.ligne(f"chevauchement-detail-{index}"):
+                design.texte_ligne(rdv["titre"], f"{heure_rdv(rdv, True)} · {rdv['dossier']} · {rdv['lieu'] or 'lieu à préciser'}")
+                self.bouton_ouvrir("Ouvrir l'agenda", f"detail_chevauchement_{index}", rdv["dossier_id"], "planning", "agenda", False)
+
+        st.caption("Déplacez l'un des deux rendez-vous depuis l'agenda du client concerné.")
+
+
+    def afficher_detail(self, cle, element, nombre, maintenant):
+        st.button(
+            f"Retour : {LISTES_ACCUEIL[cle].lower()} ({nombre})", icon=":material/arrow_back:", key="retour_liste",
+            type="tertiary", on_click=retour_liste
+        )
+
+        if cle == "rdv":
+            self.detail_rdv(element, maintenant)
+        elif cle == "dossiers":
+            self.detail_dossier(element)
+        elif cle == "paiements":
+            self.detail_paiement(element)
+        else:
+            self.detail_conflit(element)
+
+
+    def afficher_vue_liste(self):
+        cle = st.session_state.accueil_liste
+        maintenant = datetime.now()
+        elements = elements_de_la_liste(cle, synthese(maintenant=maintenant))
+        index = st.session_state.get("accueil_detail")
+
+        # L'élément a pu disparaître (rendez-vous confirmé, facture payée…) : on revient à la liste
+        if index is not None and index < len(elements):
+            self.afficher_detail(cle, elements[index], len(elements), maintenant)
+        else:
+            self.afficher_liste(cle, elements, maintenant)
 
 
     def afficher_demo(self):
@@ -275,9 +492,20 @@ class VueAccueil(Vue):
 
 
     def afficher_tableau_de_bord(self):
-        historique = self.ctx.agent.lire_historique()
+        if st.session_state.get("accueil_liste") in LISTES_ACCUEIL:
+            self.afficher_vue_liste()
+            return
+
         self.afficher_aujourd_hui()
         design.titre_section("Demander à AURORE")
+
+        # La discussion porte sur un dossier : sans client ouvert, AURORE n'a rien à consulter
+        if not self.ctx.agent:
+            st.caption("Ouvrez un client (page Clients ou menu) pour discuter avec AURORE de son événement.")
+            self.afficher_demo()
+            return
+
+        historique = self.ctx.agent.lire_historique()
         composants.afficher_boutons_messages("raccourcis", RACCOURCIS)
 
         if historique:
