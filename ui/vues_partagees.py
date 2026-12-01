@@ -5,7 +5,7 @@ import streamlit as st
 
 from config.evenements import champs_du_type
 from metier.devis import date_lisible
-from metier.jour_j import personnes
+from metier.jour_j import invites_a_placer, marque_places, marque_places_csv, personnes
 from metier.rgpd import peut_recevoir_sante, recoit_donnees_sante
 from textes import date_longue, montant
 from ui import design
@@ -67,10 +67,43 @@ class VuesPartagees(Vue):
                 width="stretch"
             )
 
+        if "papeterie" in utiles:
+            self.afficher_papeterie()
+
         if self.ctx.jour_j.deroule:
             design.titre_section(":material/schedule: Déroulé du jour J")
             st.caption("Vos créneaux sont mis en avant.")
             st.markdown(frise_html(self.ctx.jour_j.deroule, self.ctx.prestataire["nom"]), unsafe_allow_html=True)
+
+
+    def afficher_papeterie(self):
+        invites = self.ctx.liste_invites.invites
+        tables = self.ctx.jour_j.salle["tables"]
+        recap = self.ctx.liste_invites.recap_traiteur()
+
+        design.titre_section(":material/print: Pour la papeterie")
+        design.indicateurs({
+            ":material/restaurant: Couverts confirmés": recap["couverts_confirmes"],
+            ":material/hourglass_top: Couverts attendus": recap["couverts_attendus"],
+            ":material/table_restaurant: Tables": len(tables)
+        })
+        st.caption("Pour les menus et les numéros de table : prévoyez quelques exemplaires de plus que les couverts attendus.")
+
+        if not invites_a_placer(invites):
+            design.vide("La liste des invités n'est pas encore prête.")
+            return
+
+        lignes = marque_places(self.ctx.jour_j.par_table(invites), self.ctx.jour_j.non_places(invites))
+        st.markdown("**Marque-places et plan de table**" if tables else "**Noms pour les marque-places**")
+
+        if not tables:
+            st.caption("Le plan de table n'est pas encore fait : voici les invités attendus, sans leur table.")
+
+        st.dataframe(pd.DataFrame(lignes), hide_index=True, width="stretch")
+        st.download_button(
+            "Télécharger la liste (Excel, CSV)", icon=":material/download:", data=marque_places_csv(lignes),
+            file_name="marque-places.csv", mime="text/csv", key=f"marque_places_{self.ctx.prestataire['id']}"
+        )
 
 
     def afficher_prochains_rdvs(self):

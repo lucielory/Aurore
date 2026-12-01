@@ -2,7 +2,16 @@ import pytest
 
 from donnees.stockage import Emplacement
 from metier.invites import nouvel_invite
-from metier.jour_j import TABLE_HONNEUR, JourJ, creer_tables, heure_valide, nettoyer_deroule
+from metier.jour_j import (
+    AUCUNE_TABLE,
+    TABLE_HONNEUR,
+    JourJ,
+    creer_tables,
+    heure_valide,
+    marque_places,
+    marque_places_csv,
+    nettoyer_deroule,
+)
 
 
 @pytest.fixture
@@ -53,3 +62,18 @@ def test_jour_j_conserve_apres_rechargement(jour_j):
 
     assert JourJ(jour_j.emplacement).deroule == jour_j.deroule
     assert JourJ(jour_j.emplacement).salle == jour_j.salle
+
+
+def test_les_marque_places_donnent_la_table_et_le_nom_seulement(jour_j):
+    invites = [
+        nouvel_invite("Zoé", accompagnants=1, regime="Végan", allergies="noix", statut="Confirmé", invite_id="a"),
+        nouvel_invite("Adam", statut="Invité", invite_id="b"),
+        nouvel_invite("Hugo", statut="Décliné", invite_id="c")
+    ]
+    jour_j.placer({"a": "Table 1"}, invites)
+    lignes = marque_places(jour_j.par_table(invites), jour_j.non_places(invites))
+
+    assert lignes == [{"Table": "Table 1", "Nom": "Zoé (+1)"}, {"Table": AUCUNE_TABLE, "Nom": "Adam"}]
+    fichier = marque_places_csv(lignes).decode("utf-8-sig")
+    assert fichier.splitlines() == ["Table;Nom", "Table 1;Zoé (+1)", f"{AUCUNE_TABLE};Adam"]
+    assert "Végan" not in fichier and "noix" not in fichier
