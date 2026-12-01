@@ -14,6 +14,7 @@ from metier.salle import (
     emplacement,
     tables_necessaires,
 )
+from ui.habillage import bulle_svg, plan_salle_html
 
 
 @pytest.fixture
@@ -120,3 +121,21 @@ def test_couleurs_choisies_avant_celles_du_moodboard():
     assert couleurs_salle({}, {}) == COULEURS_PAR_DEFAUT
     assert couleurs_salle({}, moodboard)["accent"] == "#CC6644"
     assert couleurs_salle({"couleurs": {"accent": "#111111"}}, moodboard)["accent"] == "#111111"
+
+
+def test_le_plan_affiche_les_noms_d_une_table_au_survol():
+    table = {
+        "genre": "table", "nom": "Table 1", "forme": "Ronde", "x": 100, "y": 200, "largeur": 60, "profondeur": 60,
+        "places": 8, "occupees": 12, "invites": [f"Invité {numero}" for numero in range(12)] + ["<Rosa>"]
+    }
+    buffet = {"genre": "element", "nom": "Buffet", "x": 50, "y": 40, "largeur": 80, "profondeur": 30}
+    plan = plan_salle_html({"largeur": 400, "profondeur": 300, "objets": [table, buffet]})
+
+    # Le buffet est dessiné avant la table, pour que la bulle passe par-dessus
+    assert plan.index("Buffet") < plan.index("plan-bulle")
+    assert "Invité 9" in plan and "+ 3 autres" in plan and "Invité 10<" not in plan
+
+    # Première rangée : la bulle passe sous la table au lieu de sortir du plan
+    haut = {**table, "y": 30, "invites": ["<Rosa>"]}
+    bulle = bulle_svg(haut)
+    assert "&lt;Rosa&gt;" in bulle and 'y="68' in bulle
