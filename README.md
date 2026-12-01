@@ -18,7 +18,7 @@ Application Streamlit, en Python.
 | **Planning** | Les rendez-vous, avec type, confirmation et briefing automatique dans les 24 h ; le déroulé du jour J ; le plan de salle. |
 | **Prestataires** | Un carnet commun à tous les dossiers. Chaque dossier y choisit ses prestataires, avec un statut (à contacter → réservé), un tarif et un poste de budget propres. Alerte si un prestataire est réservé sur deux événements le même jour. |
 | **Budget & devis** | Les postes, les factures et leurs échéances ; des devis en PDF qui, une fois acceptés, créent l'acompte et le solde. |
-| **Invités** | La liste, l'import de contacts avec aperçu, les faire-parts et le récapitulatif pour le traiteur. |
+| **Invités** | La liste (avec l'adresse postale), l'import de contacts avec aperçu, les faire-parts (par message ou par courrier, avec le fichier d'adresses pour l'imprimeur) et le récapitulatif pour le traiteur. |
 | **Inspiration & galerie** | Le moodboard (ambiance, palette, mots-clés et images libres de droits avec leurs crédits), les photos taguées décor / avec personnes, le droit à l'image, les avis. |
 
 La barre latérale permet de changer de dossier et d'en créer un nouveau (Mariage, Baby shower, Anniversaire, Entreprise ou Autre). Un dossier Entreprise a ses propres champs : entreprise cliente, format et facturation ; la facturation reste interne et n'est jamais montrée aux prestataires. Le matériel technique (vidéoprojecteur pour un diaporama, sono et micros, éclairage, piste lumineuse…) se note pour tous les types d'événements. Changer le type d'un dossier demande une confirmation : les champs propres à l'ancien type sont masqués, pas supprimés. La zone de saisie en bas de page comprend le langage naturel : « ajoute une dégustation jeudi 14h ».
@@ -41,6 +41,7 @@ Tout ce qu'AURORE rédige arrive « à valider ». Les boutons WhatsApp et email
 - **Données de santé** (allergies, régimes, interdits) : consentement explicite sur le dossier. Elles ne sont partagées qu'avec le traiteur et n'entrent dans les prompts de l'IA que lorsque c'est nécessaire (dégustation, traiteur), sans les noms des invités.
 - **Droit à l'image** : un consentement par personne, avec un périmètre (aucun, portfolio, réseaux sociaux) et une date. Sans consentement, seules les photos de décor sont publiables.
 - **Import de contacts** : uniquement à l'initiative de l'utilisateur, après un aperçu.
+- **Adresse postale des invités** : seulement pour les faire-parts papier. Elle n'est jamais envoyée à l'IA et n'apparaît pas dans la vue Clients ; elle fait partie de l'export des données du client.
 - **Export JSON et suppression** de toutes les données d'un client.
 
 ## Publication Instagram
