@@ -939,9 +939,16 @@ a:focus-visible {
     color: var(--dore-texte);
 }
 
+/* Une image par type d'événement (clés de config/evenements.py) */
 .vignette.mariage { background-image: url("app/static/mariage.jpg"); }
 
-.vignette.fete { background-image: url("app/static/fete.jpg"); }
+.vignette.baby_shower { background-image: url("app/static/baby_shower.jpg"); }
+
+.vignette.anniversaire { background-image: url("app/static/anniversaire.jpg"); }
+
+.vignette.entreprise { background-image: url("app/static/entreprise.jpg"); }
+
+.vignette.autre { background-image: url("app/static/autre.jpg"); }
 
 .badge {
     display: inline-block;
