@@ -55,6 +55,7 @@ PROFILS_ACTIFS = {CLIENTS: features.CLIENT_PORTAL, PRESTATAIRE: features.VENDOR_
 
 INFOS_PAR_CATEGORIE = {
     "Traiteur": {"allergies", "invites", "tables"},
+    "Pâtisserie / Chocolaterie": {"allergies", "couverts"},
     "DJ / Musiciens": {"musique"},
     "Domaine / Salle": {"couverts", "technique"},
     "Audiovisuel / Technique": {"technique"}

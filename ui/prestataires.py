@@ -3,11 +3,50 @@ import streamlit as st
 from donnees.dossiers import libelle_dossier
 from metier.accueil import clients_par_prestataire, doubles_reservations
 from metier.devis import date_lisible
-from metier.prestataires import CATEGORIES, STATUTS, meme_nom
+from metier.prestataires import (
+    CATEGORIES,
+    STATUTS,
+    UNITE_PAR_DEFAUT,
+    UNITES_TARIF,
+    demarches_a_prevoir,
+    meme_nom,
+    tarif_lisible,
+)
 from textes import montant, pluriel
 from ui import composants, design
 from ui.commun import AUCUN, FORMAT_DATE, ICONES_STATUT, ouvrir_dossier
 from ui.contexte import Vue
+
+
+def tarif_general(prestataire):
+    return tarif_lisible({"tarif_indicatif": prestataire.get("tarif_general"), "unite_tarif": prestataire.get("unite_tarif")})
+
+
+DU_CARNET, DANS_LE_DOSSIER, DEJA_CONNU, NOUVEAU = "du carnet", "dans le dossier", "déjà connu", "nouveau"
+
+
+def interpreter_choix(choix, fiches, du_dossier, disponibles):
+    """Ce que désigne la liste « Prestataire » : une fiche proposée, ou un nom tapé à la main."""
+    if choix in fiches:
+        return DU_CARNET, fiches[choix]
+
+    if any(meme_nom(prestataire["nom"], choix) for prestataire in du_dossier):
+        return DANS_LE_DOSSIER, None
+
+    # Nom tapé à la main mais déjà connu (dans une autre catégorie par exemple) : on reprend sa fiche plutôt qu'un doublon
+    existant = next((fiche for fiche in disponibles if meme_nom(fiche["nom"], choix)), None)
+
+    return (DEJA_CONNU, existant) if existant else (NOUVEAU, None)
+
+
+def tarif_du_dossier(prestataire):
+    """« ~7 800 € pour ce dossier (65 €/pers) », ou le tarif général si le total n'est pas encore connu."""
+    general = tarif_general(prestataire) if prestataire.get("unite_tarif") != UNITE_PAR_DEFAUT else ""
+
+    if prestataire["tarif_indicatif"]:
+        return f":material/euro: ~{montant(prestataire['tarif_indicatif'])} pour ce dossier" + (f" ({general})" if general else "")
+
+    return f":material/euro: {general} · total à définir" if general else ""
 
 
 class VueCarnetCommun(Vue):
@@ -96,6 +135,11 @@ class VueCarnetCommun(Vue):
 
 
 class VuePrestataires(Vue):
+    @property
+    def nombre_invites(self):
+        return self.ctx.fiche_evenement.donnees.get("nombre_invites")
+
+
     def afficher_resume_carnet(self):
         compteurs = self.ctx.carnet.compter_par_statut()
         design.indicateurs({f"{ICONES_STATUT[statut]} {statut}": compteurs[statut] for statut in STATUTS})
@@ -127,8 +171,15 @@ class VuePrestataires(Vue):
                 postes = [AUCUN] + [poste["nom"] for poste in self.ctx.budget.postes]
                 actuel = prestataire["poste_budget"] if prestataire["poste_budget"] in postes else AUCUN
                 gauche, droite = st.columns(2)
-                tarif = gauche.number_input("Tarif pour ce dossier (€)", min_value=0, step=100, value=int(prestataire["tarif_indicatif"] or 0))
+                tarif = gauche.number_input(
+                    "Tarif pour ce dossier (€)", min_value=0, step=100, value=int(prestataire["tarif_indicatif"] or 0),
+                    help="Montant total pour cet événement. C'est lui qui préremplit le budget."
+                )
                 poste_budget = droite.selectbox("Poste de budget", postes, index=postes.index(actuel))
+
+                if prestataire.get("unite_tarif") != UNITE_PAR_DEFAUT and prestataire.get("tarif_general"):
+                    invites = pluriel(self.nombre_invites, "invité") if self.nombre_invites else "nombre d'invités à définir dans la fiche"
+                    st.caption(f"Tarif général : {tarif_general(prestataire)} · {invites}.")
 
                 if st.form_submit_button("Enregistrer"):
                     self.ctx.carnet.modifier_conditions(prestataire["id"], tarif, None if poste_budget == AUCUN else poste_budget)
@@ -142,8 +193,9 @@ class VuePrestataires(Vue):
 
             details = [
                 texte for texte in [
+                    f":material/star: {prestataire['specialite']}" if prestataire["specialite"] else "",
                     f":material/person: {prestataire['contact']}" if prestataire["contact"] else "",
-                    f":material/euro: ~{montant(prestataire['tarif_indicatif'])} pour ce dossier" if prestataire["tarif_indicatif"] else "",
+                    tarif_du_dossier(prestataire),
                     f":material/folder: {prestataire['poste_budget']}" if prestataire["poste_budget"] else ""
                 ] if texte
             ]
@@ -175,6 +227,14 @@ class VuePrestataires(Vue):
             if prestataire["notes"]:
                 st.markdown(f":material/notes: {prestataire['notes']}")
 
+            demarches = demarches_a_prevoir(prestataire)
+
+            if demarches and prestataire["statut"] != "Refusé":
+                st.info(
+                    "**Feux d'artifice : démarches à prévoir**\n\n" + "\n".join(f"- {demarche}" for demarche in demarches),
+                    icon=":material/local_fire_department:"
+                )
+
             composants.afficher_boutons_contact(prestataire["telephone"], prestataire["email"], prestataire["lien"])
 
             self.afficher_conditions(prestataire)
@@ -189,39 +249,114 @@ class VuePrestataires(Vue):
 
     def afficher_prestataire_form(self, titre="Ajouter un prestataire", cle="form_prestataire", categorie_defaut=CATEGORIES[0]):
         with st.expander(titre, icon=":material/add:"):
-            with st.form(cle, clear_on_submit=True):
-                gauche, droite = st.columns(2)
-                nom = gauche.text_input("Nom (ex : Traiteur Saveurs d'Orient)")
-                categorie = droite.selectbox("Catégorie", CATEGORIES, index=CATEGORIES.index(categorie_defaut))
-                contact = gauche.text_input("Personne à contacter")
-                telephone = droite.text_input("Téléphone (ex : 06 12 34 56 78)")
-                email = gauche.text_input("Email")
-                lien = droite.text_input("Site ou Instagram (lien complet)")
-                tarif = gauche.number_input("Tarif indicatif (€)", min_value=0, step=100)
-                postes = [AUCUN] + [poste["nom"] for poste in self.ctx.budget.postes]
-                poste_budget = droite.selectbox("Poste de budget", postes)
-                notes = st.text_area("Notes (spécialités, disponibilités, impressions…)", height=68)
-
-                if st.form_submit_button("Ajouter au carnet et à ce dossier") and nom:
-                    self.ctx.carnet.ajouter_prestataire(
-                        nom, categorie, contact, telephone, email, lien,
-                        tarif, None if poste_budget == AUCUN else poste_budget, notes
-                    )
-                    st.rerun()
+            self.formulaire_nouveau_prestataire(cle, categorie_defaut)
 
 
-    def afficher_choix_dans_carnet(self):
-        disponibles = {f"{fiche['nom']} · {fiche['categorie']}": fiche for fiche in self.ctx.carnet.disponibles()}
+    def formulaire_nouveau_prestataire(self, cle, categorie_defaut, nom_defaut="", au_succes=None):
+        with st.form(cle, clear_on_submit=True):
+            gauche, droite = st.columns(2)
+            nom = gauche.text_input("Nom (ex : Traiteur Saveurs d'Orient)", value=nom_defaut)
+            categorie = droite.selectbox("Catégorie", CATEGORIES, index=CATEGORIES.index(categorie_defaut))
+            specialite = st.text_input(
+                "Spécialité ou style (facultatif)",
+                placeholder="Cuisine orientale, vegan, jazz, gospel, magie pour enfants, feux d'artifice…"
+            )
+            gauche, droite = st.columns(2)
+            contact = gauche.text_input("Personne à contacter")
+            telephone = droite.text_input("Téléphone (ex : 06 12 34 56 78)")
+            email = gauche.text_input("Email")
+            lien = droite.text_input("Site ou Instagram (lien complet)")
+            prix, unite, budget = st.columns(3)
+            tarif = prix.number_input("Tarif indicatif (€)", min_value=0, step=10)
+            unite_choisie = unite.selectbox(
+                "Unité", UNITES_TARIF, help="Par personne ou par pièce : le total pour ce dossier est calculé avec le nombre d'invités."
+            )
+            postes = [AUCUN] + [poste["nom"] for poste in self.ctx.budget.postes]
+            poste_budget = budget.selectbox("Poste de budget", postes)
+            notes = st.text_area("Notes (disponibilités, impressions…)", height=68)
 
-        if not disponibles:
-            return
+            if st.form_submit_button("Ajouter au carnet et à ce dossier") and nom:
+                self.ctx.carnet.ajouter_prestataire(
+                    nom, categorie, contact, telephone, email, lien,
+                    tarif, None if poste_budget == AUCUN else poste_budget, notes, specialite,
+                    unite_choisie, self.nombre_invites
+                )
 
-        with st.expander("Choisir dans le carnet commun", icon=":material/menu_book:"):
-            choix = st.selectbox("Prestataire", list(disponibles))
+                if au_succes:
+                    au_succes()
 
-            if st.button("Ajouter à ce dossier", icon=":material/add:"):
-                self.ctx.carnet.selectionner(disponibles[choix]["id"])
                 st.rerun()
+
+
+    def ajoute(self):
+        # Une nouvelle clé remet les deux listes à zéro après un ajout
+        st.session_state["version_ajout_prestataire"] = st.session_state.get("version_ajout_prestataire", 0) + 1
+
+
+    def ajouter_existant(self, fiche):
+        self.ctx.carnet.selectionner(fiche["id"], nombre_invites=self.nombre_invites)
+        self.ajoute()
+
+
+    def afficher_fiche_existante(self, fiche):
+        details = [fiche.get("specialite"), fiche.get("contact"), fiche.get("telephone"), tarif_lisible(fiche)]
+        st.caption(" · ".join(filter(None, details)) or "Fiche sans coordonnées pour l'instant.")
+
+        if fiche.get("notes"):
+            st.caption(f":material/notes: {fiche['notes']}")
+
+        st.button(
+            "Ajouter à ce dossier", key=f"ajouter_existant_{fiche['id']}", icon=":material/add:", type="primary",
+            on_click=self.ajouter_existant, args=(fiche,)
+        )
+
+
+    def afficher_ajout_prestataire(self):
+        """Deux étapes : la catégorie, puis un prestataire du carnet commun ou le nom d'un nouveau."""
+        version = st.session_state.get("version_ajout_prestataire", 0)
+        disponibles = self.ctx.carnet.disponibles()
+        nombres = {categorie: sum(fiche["categorie"] == categorie for fiche in disponibles) for categorie in CATEGORIES}
+
+        with st.expander("Ajouter un prestataire", icon=":material/add:", expanded=not self.ctx.carnet.prestataires):
+            gauche, droite = st.columns(2)
+            categorie = gauche.selectbox(
+                "1. Catégorie", CATEGORIES, index=None, placeholder="Choisir une catégorie",
+                format_func=lambda categorie: f"{categorie} ({nombres[categorie]} dans le carnet)" if nombres[categorie] else categorie,
+                key=f"ajout_categorie_{self.ctx.dossier_id}_{version}"
+            )
+
+            if not categorie:
+                st.caption("Choisissez une catégorie : vous verrez les prestataires de votre carnet, ou pourrez en créer un nouveau.")
+                return
+
+            fiches = {
+                " · ".join(filter(None, [fiche["nom"], fiche.get("specialite"), tarif_lisible(fiche)])): fiche
+                for fiche in sorted(disponibles, key=lambda fiche: fiche["nom"].lower()) if fiche["categorie"] == categorie
+            }
+            choix = droite.selectbox(
+                "2. Prestataire", list(fiches), index=None, accept_new_options=True,
+                placeholder="Choisir dans le carnet ou taper un nouveau nom" if fiches else "Taper le nom du nouveau prestataire",
+                key=f"ajout_nom_{self.ctx.dossier_id}_{version}_{categorie}"
+            )
+
+            if not choix:
+                return
+
+            cas, fiche = interpreter_choix(choix, fiches, self.ctx.carnet.prestataires, disponibles)
+
+            if cas == DANS_LE_DOSSIER:
+                st.info(f"« {choix} » est déjà dans ce dossier.", icon=":material/info:")
+                return
+
+            if cas == DEJA_CONNU:
+                st.info(f"« {fiche['nom']} » est déjà dans votre carnet ({fiche['categorie']}).", icon=":material/menu_book:")
+
+            if fiche:
+                self.afficher_fiche_existante(fiche)
+                return
+
+            st.markdown(f"**Nouveau prestataire : {choix}** — complétez sa fiche, elle rejoint aussi le carnet commun.")
+            self.formulaire_nouveau_prestataire(f"form_nouveau_{version}", categorie, choix, self.ajoute)
 
 
     def afficher_prestataires(self):
@@ -240,5 +375,4 @@ class VuePrestataires(Vue):
             for prestataire in membres:
                 self.afficher_prestataire(prestataire, doubles)
 
-        self.afficher_choix_dans_carnet()
-        self.afficher_prestataire_form()
+        self.afficher_ajout_prestataire()

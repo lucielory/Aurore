@@ -2,6 +2,7 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from donnees.catalogue_demo import ajouter_catalogue
 from donnees.dossiers import (
     NOM_FICHE,
     NOM_SELECTION,
@@ -189,6 +190,7 @@ def seminaire(racine: Path, annuaire: "Annuaire", aujourd_hui: date) -> None:
 def creer_demo(racine: Path = RACINE, aujourd_hui: date | None = None) -> None:
     aujourd_hui = aujourd_hui or date.today()
     annuaire = Annuaire(emplacement_annuaire(racine))
+    ajouter_catalogue(annuaire)
     date_mariage = mariage(racine, annuaire, aujourd_hui)
     anniversaire(racine, annuaire, date_mariage)
     baby_shower(racine, aujourd_hui)
@@ -246,4 +248,17 @@ def retirer_demo(racine: Path = RACINE) -> None:
                 sauvegarder_donnees(cible, sans_marques(donnees))
 
     sauvegarder_donnees(emplacement_agenda(racine), sans_marques(charger_donnees(emplacement_agenda(racine), [])))
+    retirer_catalogue(racine)
     ecrire_etat("demo_active", False, racine)
+
+
+def retirer_catalogue(racine: Path) -> None:
+    # Une fiche du catalogue reste si un vrai dossier l'a choisie : on ne casse pas ses données
+    annuaire = Annuaire(emplacement_annuaire(racine))
+    choisis = {
+        choix["prestataire_id"]
+        for dossier in lister(racine)
+        for choix in charger_donnees(emplacement(dossier["id"], NOM_SELECTION, racine), [])
+    }
+    annuaire.prestataires = [fiche for fiche in annuaire.prestataires if not fiche.get("demo") or fiche["id"] in choisis]
+    annuaire.sauvegarder()

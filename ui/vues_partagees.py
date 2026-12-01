@@ -6,7 +6,7 @@ import streamlit as st
 from config.evenements import champs_du_type
 from metier.devis import date_lisible
 from metier.jour_j import personnes
-from metier.rgpd import CATEGORIE_DONNEES_SANTE, sante_partageable
+from metier.rgpd import peut_recevoir_sante, recoit_donnees_sante
 from textes import date_longue, montant
 from ui import design
 from ui.budget import VueBudget
@@ -26,7 +26,7 @@ class VuesPartagees(Vue):
             ":material/groups: Invités prévus": infos["nombre_invites"] or "À définir"
         })
 
-        if self.ctx.prestataire["categorie"] == CATEGORIE_DONNEES_SANTE and not sante_partageable(self.ctx.fiche_evenement.donnees):
+        if recoit_donnees_sante(self.ctx.prestataire) and not peut_recevoir_sante(self.ctx.fiche_evenement.donnees, self.ctx.prestataire):
             st.info("Les allergies et régimes ne vous sont pas transmis : le client n'a pas encore donné son accord.", icon=":material/lock:")
 
         for cle, titre, besoin in [
