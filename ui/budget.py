@@ -176,7 +176,7 @@ class VueBudget(Vue):
                 with st.container(key=f"facture-{cle}-{index}-{numero}", horizontal=True, vertical_alignment="center"):
                     design.afficher_html(facture_html(facture))
 
-                    if not facture["payee"] and not lecture_seule and st.button("Marquer payée", key=f"{cle}_payee_{poste['nom']}_{facture['libelle']}"):
+                    if not facture["payee"] and not lecture_seule and st.button("Marquer payée", key=f"{cle}_payee_{poste['nom']}_{numero}"):
                         budget.marquer_payee(poste["nom"], facture["libelle"])
                         st.rerun()
 

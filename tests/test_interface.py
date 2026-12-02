@@ -362,6 +362,18 @@ def test_choisir_la_salle_puis_placer_le_dj():
 
 
 
+def test_le_budget_s_affiche_avec_deux_factures_du_meme_nom():
+    page, dossier_id = ecran_du_mariage(onglet="budget", section="budget")
+    budget = Budget(emplacement(dossier_id, "budget_data"))
+    poste = budget.postes[0]["nom"]
+    budget.ajouter_facture(poste, "Acompte en double", 100, "2027-01-01", False)
+    budget.ajouter_facture(poste, "Acompte en double", 100, "2027-01-01", False)
+    page.run()
+
+    assert not page.exception
+    assert any("Acompte en double" in texte.value for texte in page.markdown)
+
+
 def test_la_salle_en_3d_donne_la_liste_d_achats_et_l_ajoute_au_budget():
     page, dossier_id = ecran_du_mariage(onglet="planning", section="salle_3d")
     page.run()
@@ -376,6 +388,7 @@ def test_la_salle_en_3d_donne_la_liste_d_achats_et_l_ajoute_au_budget():
 
     assert not page.exception
     assert POSTE_BUDGET in postes
+
 
 def test_creer_la_salle_depuis_une_photo():
     page, dossier_id = ecran_du_mariage(onglet="planning", section="salle_3d")
