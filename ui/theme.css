@@ -698,6 +698,10 @@ a:focus-visible {
 
 .plan-zone { fill: var(--ivoire); stroke: var(--filet); }
 
+.plan-entree { stroke: var(--dore); stroke-width: 9; stroke-linecap: round; }
+
+.plan .plan-entree-texte { font-size: 14px; font-weight: 600; fill: var(--dore-texte); text-anchor: middle; }
+
 .plan-table {
     fill: var(--blanc);
     stroke: var(--dore);

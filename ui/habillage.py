@@ -102,6 +102,22 @@ def table_svg(table):
     )
 
 
+def entree_svg(entree, largeur, profondeur):
+    """La porte, dessinée sur son mur, avec son nom côté salle."""
+    x, y, demi = entree["x"], entree["y"], entree["largeur"] / 2
+    x, y = min(max(x, 4), largeur - 4), min(max(y, 4), profondeur - 4)
+
+    if entree["mur"] in ("devant", "fond"):
+        trait = f'<line class="plan-entree" x1="{x - demi}" y1="{y}" x2="{x + demi}" y2="{y}"/>'
+        texte_y = y - 14 if entree["mur"] == "devant" else y + 24
+        return f'{trait}<text class="plan-entree-texte" x="{x}" y="{texte_y}">Entrée</text>'
+
+    trait = f'<line class="plan-entree" x1="{x}" y1="{y - demi}" x2="{x}" y2="{y + demi}"/>'
+    texte_x = x + 40 if entree["mur"] == "gauche" else x - 40
+
+    return f'{trait}<text class="plan-entree-texte" x="{texte_x}" y="{y + 5}">Entrée</text>'
+
+
 def plan_salle_html(disposition):
     largeur, profondeur = disposition["largeur"], disposition["profondeur"]
     dessins = {"table": table_svg, "element": element_svg}
@@ -111,7 +127,8 @@ def plan_salle_html(disposition):
 
     return (
         f'<svg class="plan" viewBox="0 0 {largeur} {profondeur}" role="img" aria-label="Plan de salle">'
-        f'<rect class="plan-fond" x="2" y="2" width="{largeur - 4}" height="{profondeur - 4}" rx="3"/>{morceaux}</svg>'
+        f'<rect class="plan-fond" x="2" y="2" width="{largeur - 4}" height="{profondeur - 4}" rx="3"/>{morceaux}'
+        f'{entree_svg(disposition["entree"], largeur, profondeur) if disposition.get("entree") else ""}</svg>'
     )
 
 

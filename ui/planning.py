@@ -8,11 +8,13 @@ from config.profils import ORGANISATEUR
 from donnees.dossiers import libelle_dossier
 from donnees.stockage import premier
 from metier.agenda import AUTRE_TYPE, TYPES_RDV, bornes, type_rdv
+from metier.description_salle import DescriptionSalle
 from metier.jour_j import (
     AUCUNE_TABLE,
     COLONNES_DEROULE,
     ELEMENTS_SALLE,
     FORMES_TABLE,
+    MURS,
     TABLE_HONNEUR,
     creer_tables,
     generer_deroule_pdf,
@@ -356,6 +358,20 @@ class VuePlanning(Vue):
                 "Places à la table d'honneur", min_value=0, max_value=30, value=proposition["places_honneur"], help="0 : pas de table d'honneur."
             )
             elements = st.multiselect("Dans la salle", ELEMENTS_SALLE, default=proposition["elements"], key="elements_salle_photo")
+            entree = self.champs_entree(proposition["entree"])
+
+            if not proposition["entree"]["lue"]:
+                st.caption("AURORE n'a pas vu l'entrée : vérifiez le mur proposé.")
+
+            couleurs = {}
+
+            if proposition["couleurs"]:
+                actuelles = couleurs_salle(self.ctx.jour_j.salle, self.ctx.inspiration.moodboard)
+                gauche, droite = st.columns(2)
+                couleurs = {
+                    "nappe": gauche.color_picker("Nappes (vues sur la photo)", proposition["couleurs"].get("nappe", actuelles["nappe"])),
+                    "accent": droite.color_picker("Fleurs et détails (vus sur la photo)", proposition["couleurs"].get("accent", actuelles["accent"]))
+                }
             situees = proposition["tables_situees"]
             garder = st.checkbox(
                 f"Placer les tables comme sur la photo ({pluriel(situees, 'table située', 'tables situées')})" if situees
@@ -366,7 +382,8 @@ class VuePlanning(Vue):
             if st.form_submit_button("Créer ce plan", type="primary", icon=":material/view_in_ar:"):
                 choix = {
                     "largeur_m": largeur_m, "profondeur_m": profondeur_m, "nombre_tables": nombre,
-                    "forme": forme, "places": places, "places_honneur": places_honneur, "elements": elements
+                    "forme": forme, "places": places, "places_honneur": places_honneur, "elements": elements,
+                    "entree": entree, "couleurs": couleurs
                 }
                 self.ctx.jour_j.amenager_depuis_photo(plan.salle(choix, garder))
                 st.session_state.pop("salle_photo", None)
@@ -463,15 +480,18 @@ class VuePlanning(Vue):
         if non_places and len(non_places) < len(a_placer):
             st.warning("Pas encore placés : " + ", ".join(invite["nom"] for invite in non_places))
 
-        st.markdown(plan_salle_html(self.disposition_salle(repartition)), unsafe_allow_html=True)
+        disposition = self.disposition_salle(repartition)
+        description = DescriptionSalle(disposition).texte()
+        st.markdown(plan_salle_html(disposition), unsafe_allow_html=True)
         st.caption("Survole une table pour voir qui y est assis.")
+        self.afficher_description(description)
 
         if a_placer:
             self.afficher_placement(a_placer)
             self.afficher_tables(repartition)
             st.download_button(
                 "Télécharger le plan de table (PDF)", icon=":material/download:",
-                data=generer_plan_table_pdf(repartition, self.ctx.fiche_evenement.donnees),
+                data=generer_plan_table_pdf(repartition, self.ctx.fiche_evenement.donnees, description),
                 file_name="plan-de-table.pdf",
                 mime="application/pdf"
             )
@@ -500,6 +520,39 @@ class VuePlanning(Vue):
                 if st.form_submit_button("Placer"):
                     self.ctx.jour_j.placer_element(nom, *emplacement_dans_la_salle(disposition, nom, choix))
                     st.rerun()
+
+            self.afficher_formulaire_entree(disposition["entree"])
+
+
+    @staticmethod
+    def afficher_description(description):
+        with st.container(border=True):
+            st.markdown("**:material/door_open: Depuis l'entrée**")
+            st.caption(description)
+
+
+    def champs_entree(self, entree):
+        """Le mur de l'entrée et sa place le long du mur, à placer dans un formulaire."""
+        murs = list(MURS)
+        gauche, droite = st.columns(2)
+        mur = gauche.selectbox(
+            "Mur de l'entrée", murs, index=murs.index(entree["mur"]), format_func=lambda mur: MURS[mur].capitalize()
+        )
+        position = droite.slider(
+            "Place le long du mur", min_value=0, max_value=100, value=round(entree["position"] * 100), step=5, format="%d %%",
+            help="0 % : à gauche (ou en haut), 100 % : à droite (ou en bas)."
+        )
+
+        return {"mur": mur, "position": position / 100}
+
+
+    def afficher_formulaire_entree(self, entree):
+        with st.form("form_entree"):
+            choix = self.champs_entree(entree)
+
+            if st.form_submit_button("Placer l'entrée"):
+                self.ctx.jour_j.placer_entree(choix["mur"], choix["position"])
+                st.rerun()
 
 
     def afficher_couleurs_salle(self, couleurs):
@@ -549,6 +602,7 @@ class VuePlanning(Vue):
             on_deplacement_change=self.deplacer_element
         )
         st.caption("Chaise dorée : place occupée d'après le plan de table. Les positions sont aussi celles du Plan de salle.")
+        self.afficher_description(DescriptionSalle(disposition).texte())
         self.afficher_couleurs_salle(couleurs)
         self.afficher_emplacements(disposition)
 

@@ -167,6 +167,18 @@ const ELEMENTS = {
     }
 };
 
+function porte(groupe, couleurs, contreUnMur) {
+    const cadre = matiere("#5B4636", { roughness: 0.6 });
+    [-0.95, 0.95].forEach((cote) => boite(groupe, 0.12, 2.35, 0.14, cadre, cote, 1.18, 0));
+    boite(groupe, 2.02, 0.14, 0.14, cadre, 0, 2.38, 0);
+
+    if (contreUnMur) {
+        boite(groupe, 1.78, 2.28, 0.04, matiere("#8C6E55", { roughness: 0.55 }), 0, 1.14, -0.03);
+    }
+
+    boite(groupe, 1.8, 0.015, 1.1, matiere(couleurs.accent, { roughness: 0.9 }), 0, 0.008, 0.6);
+}
+
 const HAUTEURS = { "Piste de danse": 0.6, "Arche": 3.1, "Photobooth": 2.6, "Gâteau": 1.9 };
 
 function liberer(groupe) {
@@ -236,6 +248,14 @@ function creerSalle(racine) {
     const vues = {
         ensemble: () => Object.assign(orbite, { tour: 0, hauteur: 0.78, distance: distancePour(1.12) }) && orbite.cible.set(0, 0, 0),
         dessus: () => Object.assign(orbite, { tour: 0, hauteur: Math.PI / 2 - 0.01, distance: distancePour(1.1) }) && orbite.cible.set(0, 0, 0),
+        entree: () => {
+            // À hauteur des yeux, juste après la porte, le regard vers le centre de la salle
+            const x = versX(donnees.entree.x) * 0.94;
+            const z = versZ(donnees.entree.y) * 0.94;
+            const distance = Math.max(Math.hypot(x, z), 3);
+            Object.assign(orbite, { tour: Math.atan2(x, z), hauteur: Math.asin(0.5 / distance), distance });
+            orbite.cible.set(0, 1.1, 0);
+        },
         invite: () => {
             const tables = donnees.objets.filter((objet) => objet.genre === "table" && !objet.honneur);
             const table = tables[tables.length - 1] || donnees.objets[0];
@@ -254,6 +274,8 @@ function creerSalle(racine) {
     function montrerEtiquettes(visibles) {
         etiquettesVisibles = visibles;
         objets.forEach((groupe) => { groupe.getObjectByName("etiquette").visible = visibles; });
+        const entree = contenu && contenu.getObjectByName("entree");
+        if (entree) entree.getObjectByName("etiquette").visible = visibles;
     }
 
     function construireDecor(l, p) {
@@ -297,6 +319,17 @@ function creerSalle(racine) {
         contenu = new THREE.Group();
         objets = [];
         construireDecor(donnees.largeur * ECHELLE, donnees.profondeur * ECHELLE);
+
+        if (donnees.entree) {
+            // La porte regarde vers l'intérieur de la salle, son tapis aussi
+            const entree = new THREE.Group();
+            porte(entree, donnees.couleurs, donnees.entree.mur !== "devant");
+            etiquette(entree, "Entrée", 2.9);
+            entree.position.set(versX(donnees.entree.x), 0, versZ(donnees.entree.y));
+            entree.rotation.y = { fond: 0, devant: Math.PI, gauche: Math.PI / 2, droite: -Math.PI / 2 }[donnees.entree.mur];
+            entree.name = "entree";
+            contenu.add(entree);
+        }
 
         donnees.objets.forEach((objet) => {
             const groupe = new THREE.Group();
@@ -443,7 +476,8 @@ function creerSalle(racine) {
         image: telecharger,
         ensemble: () => { vues.ensemble(); montrerEtiquettes(true); },
         dessus: () => { vues.dessus(); montrerEtiquettes(true); },
-        invite: () => { vues.invite(); montrerEtiquettes(false); }
+        invite: () => { vues.invite(); montrerEtiquettes(false); },
+        entree: () => { vues.entree(); montrerEtiquettes(true); }
     };
     Object.entries(boutons).forEach(([nom, bouton]) => { bouton.onclick = actions[nom]; });
     aide.textContent = AIDE_ROTATION;

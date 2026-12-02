@@ -297,10 +297,15 @@ class AgentConversation(Agent):
             "table_honneur (objet {places, x, y} s'il y a une table d'honneur ou des mariés, sinon null), "
             f"elements (liste d'objets {{nom : une valeur parmi {json.dumps(elements, ensure_ascii=False)}, x, y}}, "
             "seulement ceux qu'on voit vraiment), "
+            "entree (objet {mur : haut, bas, gauche ou droite, position : entre 0 et 1 le long de ce mur, "
+            "de gauche à droite pour haut et bas, de haut en bas pour gauche et droite}, null si on ne la voit pas), "
+            "couleurs (objet {nappe, accent} en code hexadécimal #RRGGBB : la couleur des nappes et celle des fleurs "
+            "ou des détails ; seulement sur une photo en couleur, sinon null), "
             "remarques (une ou deux phrases en français : ce que tu as vu et ce qui est incertain). "
-            "x et y donnent le centre de chaque objet, entre 0 et 1, mesurés par rapport aux murs de la salle et "
-            "pas aux bords de l'image : x = 0 au mur de gauche et 1 au mur de droite, y = 0 au mur du fond (côté scène "
-            "ou table d'honneur) et 1 au mur de l'entrée. Si la salle est vide, donne une liste de tables vide. N'invente rien."
+            "Imagine la salle vue de dessus, comme un plan : x et y donnent le centre de chaque objet, entre 0 et 1, "
+            "mesurés par rapport aux murs de la salle et pas aux bords de l'image : x = 0 au mur de gauche et 1 au mur "
+            "de droite, y = 0 au mur du haut (le mur du fond sur une photo) et 1 au mur du bas (le plus proche sur une "
+            "photo). Si la salle est vide, donne une liste de tables vide. N'invente rien."
         )
         message = self.appel(
             [message_avec_image(instruction, preparer_image(contenu))], modele=MODELE_VISION, max_tokens=MAX_JETONS_PLAN

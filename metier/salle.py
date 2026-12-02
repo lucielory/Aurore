@@ -1,6 +1,6 @@
 from typing import Any
 
-from metier.jour_j import TABLE_HONNEUR, personnes
+from metier.jour_j import MURS, TABLE_HONNEUR, personnes
 
 
 UNITES_PAR_METRE = 40
@@ -36,6 +36,10 @@ EMPLACEMENTS = {
 }
 
 COULEURS_PAR_DEFAUT = {"nappe": "#FFFFFF", "accent": "#B8975A"}
+
+ENTREE_PAR_DEFAUT = {"mur": "devant", "position": 0.5}
+
+LARGEUR_ENTREE = 72
 
 
 def objet(nom: str, genre: str, largeur: float, profondeur: float, **details: Any) -> dict:
@@ -129,6 +133,31 @@ def borner(element: dict, x: float, y: float, profondeur: float, largeur: float 
     )
 
 
+def entree_valide(entree: Any) -> dict:
+    """Le mur de l'entrée et sa place le long du mur (0 : un bout, 1 : l'autre)."""
+    if not isinstance(entree, dict) or entree.get("mur") not in MURS:
+        return dict(ENTREE_PAR_DEFAUT)
+
+    try:
+        position = float(entree.get("position", 0.5))
+    except (TypeError, ValueError):
+        position = 0.5
+
+    return {"mur": entree["mur"], "position": min(max(position, 0.0), 1.0) if position == position else 0.5}
+
+
+def placer_entree(entree: Any, largeur: float, profondeur: float) -> dict:
+    entree = entree_valide(entree)
+    mur, position = entree["mur"], entree["position"]
+    longueur = largeur if mur in ("devant", "fond") else profondeur
+    # La porte ne déborde pas des coins de la salle
+    bord = LARGEUR_ENTREE / 2 + MARGE
+    centre = min(max(position * longueur, bord), longueur - bord)
+    x, y = {"devant": (centre, profondeur), "fond": (centre, 0.0), "gauche": (0.0, centre), "droite": (largeur, centre)}[mur]
+
+    return {**entree, "x": x, "y": y, "largeur": LARGEUR_ENTREE}
+
+
 def disposer(salle: dict, repartition: dict[str, list[dict]]) -> dict:
     tables = [objet_table(table, repartition.get(table["nom"], [])) for table in salle["tables"]]
     elements = [objet(nom, "element", *TAILLES_ELEMENTS[nom]) for nom in salle["elements"] if nom in TAILLES_ELEMENTS]
@@ -144,7 +173,7 @@ def disposer(salle: dict, repartition: dict[str, list[dict]]) -> dict:
         x, y = positions.get(element["nom"], (element["x"], element["y"]))
         places.append(poser(element, *borner(element, x, y, profondeur, largeur)))
 
-    return {"largeur": largeur, "profondeur": profondeur, "objets": places}
+    return {"largeur": largeur, "profondeur": profondeur, "objets": places, "entree": placer_entree(salle.get("entree"), largeur, profondeur)}
 
 
 def emplacement(disposition: dict, nom: str, choix: str) -> tuple[float, float]:

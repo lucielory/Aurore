@@ -1,3 +1,4 @@
+import re
 import unicodedata
 from collections import Counter
 from typing import Any
@@ -8,7 +9,7 @@ from metier.jour_j import (
     TABLE_HONNEUR,
     creer_tables,
 )
-from metier.salle import UNITES_PAR_METRE, tables_necessaires
+from metier.salle import UNITES_PAR_METRE, entree_valide, tables_necessaires
 
 
 TYPES_IMAGE = {
@@ -29,6 +30,16 @@ TABLES_MAXIMALES = 60
 # Un dîner assis demande environ 1,3 m² par personne, allées comprises
 SURFACE_PAR_PERSONNE_M2 = 1.3
 
+# Le mur de l'entrée lu sur l'image, ramené aux murs d'AURORE
+MURS_LUS = {
+    "devant": ["bas", "devant", "sud", "avant", "premier plan"],
+    "fond": ["haut", "fond", "nord", "arriere"],
+    "gauche": ["gauche", "ouest"],
+    "droite": ["droite", "est"]
+}
+
+MOTIF_COULEUR = re.compile(r"#[0-9A-Fa-f]{6}")
+
 MOTS_PAR_ELEMENT = {
     "Piste de danse": ["piste", "danse", "dancefloor"],
     "Buffet": ["buffet"],
@@ -43,10 +54,11 @@ MOTS_PAR_ELEMENT = {
 class PlanDepuisPhoto:
     """Ce que l'IA a lu sur la photo d'une salle, vérifié et borné.
 
-    L'IA décrit la salle en JSON : dimensions en mètres, tables et
-    éléments avec leur position en fraction de la salle (x de gauche
-    à droite, y du fond vers l'entrée). Rien n'est utilisé sans
-    passer par ici : une valeur absurde est ramenée dans les limites.
+    L'IA décrit la salle vue de dessus en JSON : dimensions en mètres,
+    tables et éléments avec leur position en fraction de la salle
+    (x du mur de gauche au mur de droite, y du mur du haut au mur du
+    bas), mur de l'entrée et couleurs. Rien n'est utilisé sans passer
+    par ici : une valeur absurde est ramenée dans les limites.
     """
 
     def __init__(self, lecture: Any, nombre_invites: int = 0) -> None:
@@ -105,6 +117,46 @@ class PlanDepuisPhoto:
                 return nom
 
         return None
+
+    @staticmethod
+    def mur(valeur: Any) -> str | None:
+        texte = PlanDepuisPhoto.sans_accents(valeur)
+
+        # Des mots entiers : « plafond » ne doit pas devenir le fond
+        for mur, mots in MURS_LUS.items():
+            if any(re.search(rf"\b{mot}\b", texte) for mot in mots):
+                return mur
+
+        return None
+
+    def entree(self) -> dict:
+        """Le mur de l'entrée et sa place le long de ce mur."""
+        lue = self.lecture.get("entree")
+
+        if not isinstance(lue, dict) or self.mur(lue.get("mur")) is None:
+            return entree_valide(None) | {"lue": False}
+
+        position = self.fraction(lue.get("position"))
+        entree = entree_valide({
+            "mur": self.mur(lue.get("mur")),
+            "position": 0.5 if position is None else position
+        })
+
+        return entree | {"lue": True}
+
+    def couleurs(self) -> dict[str, str]:
+        """Nappes et détails vus sur une photo en couleur (pas un plan)."""
+        lues = self.lecture.get("couleurs")
+
+        if not isinstance(lues, dict):
+            return {}
+
+        return {
+            cle: lues[cle].upper()
+            for cle in ("nappe", "accent")
+            if isinstance(lues.get(cle), str)
+            and MOTIF_COULEUR.fullmatch(lues[cle])
+        }
 
     def liste(self, cle: str) -> list[dict]:
         valeur = self.lecture.get(cle)
@@ -197,6 +249,9 @@ class PlanDepuisPhoto:
             "tables_situees": sum(
                 1 for table in self.tables_lues() if self.position_lue(table)
             ),
+            "entree": self.entree(),
+            "couleurs": self.couleurs()
+            if type_image == "photo" else {},
             "remarques": str(self.lecture.get("remarques") or "").strip()
         }
 
@@ -256,7 +311,14 @@ class PlanDepuisPhoto:
             "elements": elements,
             "positions": self.positions(largeur, profondeur, noms)
             if garder_positions else {},
-            "dimensions": {"largeur": largeur, "profondeur": profondeur}
+            "dimensions": {"largeur": largeur, "profondeur": profondeur},
+            "entree": entree_valide(reglages.get("entree")),
+            "couleurs": {
+                cle: valeur
+                for cle, valeur in (reglages.get("couleurs") or {}).items()
+                if cle in ("nappe", "accent")
+                and MOTIF_COULEUR.fullmatch(str(valeur))
+            }
         }
 
     @staticmethod

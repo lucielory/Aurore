@@ -365,7 +365,8 @@ def test_creer_la_salle_depuis_une_photo():
         "lecture": {
             "type_image": "plan", "largeur_m": 18, "profondeur_m": 12, "remarques": "Plan coté.",
             "tables": [{"forme": "Ronde", "places": 8, "x": 0.3, "y": 0.6}, {"forme": "Ronde", "places": 8, "x": 0.7, "y": 0.6}],
-            "elements": [{"nom": "Bar", "x": 0.9, "y": 0.4}]
+            "elements": [{"nom": "Bar", "x": 0.9, "y": 0.4}],
+            "entree": {"mur": "gauche", "position": 0.25}
         }
     }
     page.run()
@@ -382,6 +383,8 @@ def test_creer_la_salle_depuis_une_photo():
     assert salle["positions"]["Bar"] == [648.0, 192.0]
     assert "salle_photo" not in page.session_state
     assert any("18 × 12 m" in texte.value for texte in page.info)
+    assert salle["entree"] == {"mur": "gauche", "position": 0.25}
+    assert any(texte.value.startswith("L'entrée est à gauche du plan.") for texte in page.caption)
 
 
 def test_rechercher_un_dossier_l_ouvre():

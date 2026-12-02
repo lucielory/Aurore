@@ -33,6 +33,8 @@ LECTURE = {
         {"nom": "Scène", "x": 0.5, "y": 0.0},
         {"nom": "comptoir", "x": 0.1, "y": 0.1}
     ],
+    "entree": {"mur": "en bas", "position": 0.4},
+    "couleurs": {"nappe": "#ffffff", "accent": "#aa3355"},
     "remarques": "Plan coté, salle rectangulaire."
 }
 
@@ -55,6 +57,9 @@ def test_proposition_lue_sur_un_plan():
         "places_honneur": 6,
         "elements": ["Piste de danse", "Bar"],
         "tables_situees": 3,
+        "entree": {"mur": "devant", "position": 0.4, "lue": True},
+        # Un plan n'a pas de vraies couleurs : on garde celles du moodboard
+        "couleurs": {},
         "remarques": "Plan coté, salle rectangulaire."
     }
 
@@ -182,3 +187,45 @@ def test_reamenager_a_la_main_garde_les_dimensions(jour_j):
 
     assert jour_j.salle["dimensions"]["largeur"] == 20 * UNITES_PAR_METRE
     assert set(jour_j.salle["positions"]) == {TABLE_HONNEUR, "Table 1", "Bar"}
+
+
+@pytest.mark.parametrize(("mur", "attendu"), [
+    ("en haut", "fond"), ("Bas", "devant"), ("mur de gauche", "gauche"),
+    ("droite", "droite"), ("ouest", "gauche")
+])
+def test_mur_de_l_entree_reconnu(mur, attendu):
+    entree = PlanDepuisPhoto({"entree": {"mur": mur}}).entree()
+
+    assert entree == {"mur": attendu, "position": 0.5, "lue": True}
+
+
+@pytest.mark.parametrize("entree", [None, "porte", {"mur": "plafond"}, {}])
+def test_entree_introuvable_par_defaut_en_bas(entree):
+    assert PlanDepuisPhoto({"entree": entree}).entree() == {
+        "mur": "devant", "position": 0.5, "lue": False
+    }
+
+
+def test_couleurs_lues_seulement_sur_une_photo():
+    photo = {**LECTURE, "type_image": "photo", "couleurs": {
+        "nappe": "#f5e6d3", "accent": "rouge", "sol": "#000000"
+    }}
+
+    assert PlanDepuisPhoto(photo).proposition()["couleurs"] == {
+        "nappe": "#F5E6D3"
+    }
+
+
+def test_entree_et_couleurs_enregistrees(jour_j):
+    plan = PlanDepuisPhoto(LECTURE)
+    reglages = {
+        **plan.proposition(),
+        "entree": {"mur": "gauche", "position": 0.3, "lue": True},
+        "couleurs": {"nappe": "#F5E6D3", "accent": "pas une couleur"}
+    }
+    jour_j.amenager_depuis_photo(plan.salle(reglages))
+    salle = JourJ(jour_j.emplacement).salle
+
+    assert salle["entree"] == {"mur": "gauche", "position": 0.3}
+    assert salle["couleurs"] == {"nappe": "#F5E6D3"}
+    assert disposer(salle, {})["entree"]["x"] == 0

@@ -132,6 +132,9 @@ Dans **Planning → Plan de salle** ou **Salle en 3D**, l'onglet « Créer le pl
 - `metier/plan_photo.py` vérifie tout avant usage : dimensions entre 6 et 80 m, 60 tables au plus, éléments reconnus parmi ceux que la 3D sait dessiner. Une salle vide sur la photo reçoit autant de tables que d'invités prévus.
 - L'organisateur relit et corrige la proposition (dimensions, tables, éléments), puis clique sur **Créer ce plan**. Les tables sont posées là où la photo les montre, ou disposées automatiquement si on décoche la case.
 - La salle garde ses vraies dimensions dans le plan 2D et la 3D. **Revenir à une salle standard** retrouve la salle par défaut.
+- **L'entrée** est lue sur l'image (son mur et sa place le long du mur) puis dessinée : un trait doré sur le plan 2D, une porte et son tapis en 3D. Le bouton **Depuis l'entrée** montre la salle telle qu'un invité la découvre en arrivant. On peut aussi la placer à la main dans « Placer un élément sans la souris ».
+- **Les couleurs** des nappes et des détails sont reprises d'une photo en couleur (pas d'un plan en noir et blanc) et restent modifiables.
+- **La description « Depuis l'entrée »**, sous le plan 2D, la 3D et en tête du PDF du plan de table, situe chaque élément comme le verrait un invité : « La table d'honneur est au fond, face à l'entrée. Les 8 tables rondes sont regroupées au centre de la salle, en 2 rangées de 4. Le bar est sur le côté droit… ». Elle est calculée à partir des positions (`metier/description_salle.py`), sans IA : elle suit toujours le plan, même après un déplacement.
 - Un avertissement apparaît si la surface semble trop petite pour le nombre de places (environ 1,3 m² par personne assise).
 
 ## Recherche dans les documents (RAG)
