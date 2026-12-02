@@ -71,6 +71,7 @@ Dans `config/features.py`. Un module désactivé n'apparaît pas dans l'interfac
 | `PINTEREST_MOODBOARD_AUTO` | `True` | Liens Pinterest générés pour le moodboard |
 | `MOODBOARD_IMAGES` | `True` | Images libres de droits (Openverse) dans le moodboard et son PDF |
 | `DIGITAL_EVENT_REPRESENTATION` | `True` | Salle en 3D |
+| `SALLE_DEPUIS_PHOTO` | `True` | Plan de salle créé à partir d'une photo, d'un plan ou d'un croquis |
 | `WHATSAPP_AUTO_SEND` | `False` | Réservé : aucun envoi automatique n'existe et ce flag doit rester à `False` |
 | `VENDOR_RECOMMENDATIONS` | `False` | Recommandations de boutiques et de maquilleurs |
 | `CLIENT_PORTAL` | `True` | Vue Clients (lecture seule) |
@@ -122,6 +123,21 @@ Quand AURORE crée le moodboard, elle propose aussi, pour chaque élément (déc
 - Les images sont recadrées en carré et rangées dans `dossiers/<client>/moodboard/` : elles partent avec la suppression du dossier, et le PDF se génère hors ligne.
 - Chaque image affiche son auteur, sa licence et un lien vers la source ; le PDF se termine par la page des crédits.
 - Sans internet, le moodboard reste utilisable sans images.
+
+## Plan de salle à partir d'une photo
+
+Dans **Planning → Plan de salle** ou **Salle en 3D**, l'onglet « Créer le plan à partir d'une photo » accepte un plan d'architecte, une photo prise sur place ou un croquis à la main.
+
+- Le modèle vision de Groq lit l'image et rend une description en JSON : dimensions en mètres (les cotes écrites si le plan en a, sinon une estimation d'après les tables et les portes), tables avec leur forme, leurs places et leur position, table d'honneur, éléments visibles (bar, buffet, piste de danse…).
+- **Plan ou croquis vu de dessus** : AURORE reprend la place de chaque table et de chaque élément. La case **Aligner les tables en rangées droites** redresse les rangées d'un croquis tracé à main levée ; une disposition libre n'est pas touchée.
+- **Photo** : le modèle vision compte et situe mal les tables sur une vraie photo (essayé sur des photos de salles : 3 ou 4 tables vues pour une douzaine, une piste placée au fond au lieu du premier plan). AURORE n'en garde donc que ce qui est fiable : le nombre approximatif de tables (au moins assez pour les invités prévus), leur forme et leurs places, la table d'honneur, les éléments, l'entrée et les couleurs. Elle dispose ensuite les tables elle-même, et le dit à la relecture. La disposition automatique tient dans les dimensions de la salle : les allées se resserrent (de 1,75 m à 0,9 m) jusqu'à ce que toutes les rangées tiennent.
+- `metier/plan_photo.py` vérifie tout avant usage : dimensions entre 6 et 80 m, 60 tables au plus, éléments reconnus parmi ceux que la 3D sait dessiner. Une salle vide sur la photo reçoit autant de tables que d'invités prévus.
+- L'organisateur relit et corrige la proposition (dimensions, tables, éléments), puis clique sur **Créer ce plan**. Les tables sont posées là où la photo les montre, ou disposées automatiquement si on décoche la case.
+- La salle garde ses vraies dimensions dans le plan 2D et la 3D. **Revenir à une salle standard** retrouve la salle par défaut.
+- **L'entrée** est lue sur l'image (son mur et sa place le long du mur) puis dessinée : un trait doré sur le plan 2D, une porte et son tapis en 3D. Le bouton **Depuis l'entrée** montre la salle telle qu'un invité la découvre en arrivant. On peut aussi la placer à la main dans « Placer un élément sans la souris ».
+- **Les couleurs** des nappes et des détails sont reprises d'une photo en couleur (pas d'un plan en noir et blanc) et restent modifiables.
+- **La description « Depuis l'entrée »**, sous le plan 2D, la 3D et en tête du PDF du plan de table, situe chaque élément comme le verrait un invité : « La table d'honneur est au fond, face à l'entrée. Les 8 tables rondes sont regroupées au centre de la salle, en 2 rangées de 4. Le bar est sur le côté droit… ». Elle est calculée à partir des positions (`metier/description_salle.py`), sans IA : elle suit toujours le plan, même après un déplacement.
+- Un avertissement apparaît si la surface semble trop petite pour le nombre de places (environ 1,3 m² par personne assise).
 
 ## Recherche dans les documents (RAG)
 

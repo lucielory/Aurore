@@ -4,17 +4,20 @@ from html import escape
 import streamlit as st
 from groq import APIError
 
+from config import features
 from config.profils import ORGANISATEUR
 from donnees.dossiers import libelle_dossier
 from donnees.stockage import premier
 from metier.accueil import heure_lisible
 from metier.agenda import AUTRE_TYPE, TYPES_RDV, bornes, type_rdv
+from metier.description_salle import DescriptionSalle
 from metier.direct import avancement, du_soir, en_cours, etapes_du_jour, minutes_restantes, rail, suivante
 from metier.jour_j import (
     AUCUNE_TABLE,
     COLONNES_DEROULE,
     ELEMENTS_SALLE,
     FORMES_TABLE,
+    MURS,
     TABLE_HONNEUR,
     creer_tables,
     generer_deroule_pdf,
@@ -24,11 +27,12 @@ from metier.jour_j import (
     personnes,
 )
 from metier.messages import fiche_publique
+from metier.plan_photo import COTE_MAXIMAL_M, COTE_MINIMAL_M, TABLES_MAXIMALES, TYPES_IMAGE, PlanDepuisPhoto
 from metier.rgpd import recap_anonyme, recap_sans_sante, recoit_donnees_sante, sante_partageable
-from metier.salle import EMPLACEMENTS, MARGE, chevauchements, couleurs_salle, disposer, tables_necessaires
+from metier.salle import EMPLACEMENTS, MARGE, UNITES_PAR_METRE, chevauchements, couleurs_salle, disposer, tables_necessaires
 from metier.salle import emplacement as emplacement_dans_la_salle
 from metier.soleil import heures_du_soleil
-from textes import CHOIX_TYPE_RDV, date_longue, pluriel
+from textes import CHOIX_TYPE_RDV, date_longue, message_erreur, pluriel
 from ui import composants, design
 from ui.commun import AUCUN, CONFIG_COLONNES_DEROULE, DELAI_BRIEFING_AUTOMATIQUE, FORMAT_DATE, SECTIONS_ACTIVES, lire_date, ouvrir_onglet
 from ui.contexte import Vue
@@ -478,6 +482,146 @@ class VuePlanning(Vue):
                     st.session_state["version_placement"] = st.session_state.get("version_placement", 0) + 1
                     st.rerun()
 
+        self.afficher_salle_photo(total_personnes)
+
+
+    def lecture_photo(self):
+        # La lecture n'est gardée que pour le client ouvert
+        lecture = st.session_state.get("salle_photo")
+
+        return lecture if lecture and lecture["dossier"] == st.session_state.get("dossier_actif") else None
+
+
+    def lire_photo_salle(self, contenu):
+        with st.spinner("AURORE lit l'image de la salle…"):
+            try:
+                lecture = self.ctx.agent.lire_plan_salle(contenu, ELEMENTS_SALLE, FORMES_TABLE)
+            except APIError as erreur:
+                # Le plan actuel reste affiché : seule la lecture a échoué
+                st.warning(message_erreur(erreur), icon=":material/cloud_off:")
+                return
+            except OSError:
+                lecture = {}
+
+        if not lecture:
+            st.warning("AURORE n'a pas réussi à lire cette image. Essayez une photo plus nette ou un plan vu de dessus.", icon=":material/image_not_supported:")
+            return
+
+        st.session_state.salle_photo = {"dossier": st.session_state.get("dossier_actif"), "lecture": lecture, "image": contenu}
+        st.rerun()
+
+
+    def afficher_salle_photo(self, total_personnes):
+        if not features.SALLE_DEPUIS_PHOTO:
+            return
+
+        lecture = self.lecture_photo()
+        dimensions = self.ctx.jour_j.salle.get("dimensions") or {}
+
+        with st.expander("Créer le plan à partir d'une photo", icon=":material/photo_camera:", expanded=bool(lecture)):
+            st.caption(
+                "Un plan du lieu, une photo de la salle ou un croquis : AURORE en tire les dimensions, "
+                "les tables et les éléments. Vous relisez tout avant de créer le plan."
+            )
+
+            if dimensions:
+                largeur, profondeur = (dimensions[cote] / UNITES_PAR_METRE for cote in ("largeur", "profondeur"))
+                st.info(f"La salle actuelle vient d'une photo : {largeur:g} × {profondeur:g} m.", icon=":material/straighten:")
+
+                if st.button("Revenir à une salle standard", icon=":material/restart_alt:"):
+                    self.ctx.jour_j.revenir_a_la_salle_standard()
+                    st.rerun()
+
+            fichier = st.file_uploader(
+                "Photo ou plan de la salle", type=["jpg", "jpeg", "png", "webp"],
+                key=f"photo_salle_{st.session_state.get('version_photo_salle', 0)}"
+            )
+
+            if fichier and st.button("Lire la photo avec AURORE", icon=":material/auto_awesome:", type="primary"):
+                self.lire_photo_salle(fichier.getvalue())
+
+            if lecture:
+                self.afficher_lecture_salle(lecture, total_personnes)
+
+
+    def afficher_lecture_salle(self, lecture, total_personnes):
+        plan = PlanDepuisPhoto(lecture["lecture"], self.invites_prevus(total_personnes))
+        proposition = plan.proposition()
+        image, reglages = st.columns([2, 3])
+        image.image(lecture["image"], caption=f"AURORE y voit {TYPES_IMAGE[proposition['type_image']]}.")
+
+        if proposition["remarques"]:
+            reglages.caption(f":material/visibility: {proposition['remarques']}")
+
+        if plan.est_une_photo():
+            vues, utiles = proposition["tables_vues"], proposition["tables_pour_les_invites"]
+            nombre = f"environ {pluriel(vues, 'table')}" if vues else "aucune table"
+            besoin = f", il en faut {utiles} pour vos invités" if utiles > vues else ""
+            reglages.info(
+                f"Sur une photo, AURORE voit {nombre}{besoin}. Elle reprend la forme des tables, les éléments, "
+                "l'entrée et les couleurs, mais dispose les tables elle-même : la perspective ne permet pas de les "
+                "situer exactement. Pour un placement fidèle, envoyez un plan vu de dessus, même dessiné à la main.",
+                icon=":material/photo_camera:"
+            )
+
+        if not PlanDepuisPhoto.surface_suffisante(proposition):
+            reglages.warning("La salle semble petite pour autant de places : vérifiez les dimensions.", icon=":material/warning:")
+
+        with reglages.form("form_salle_photo"):
+            gauche, droite = st.columns(2)
+            largeur_m = gauche.number_input(
+                "Largeur (m)", min_value=float(COTE_MINIMAL_M), max_value=float(COTE_MAXIMAL_M), value=float(proposition["largeur_m"]), step=0.5
+            )
+            profondeur_m = droite.number_input(
+                "Profondeur (m)", min_value=float(COTE_MINIMAL_M), max_value=float(COTE_MAXIMAL_M),
+                value=float(proposition["profondeur_m"]), step=0.5, help="Du fond de la salle jusqu'à l'entrée."
+            )
+            gauche, droite = st.columns(2)
+            nombre = gauche.number_input("Nombre de tables", min_value=1, max_value=TABLES_MAXIMALES, value=max(1, proposition["nombre_tables"]))
+            forme = droite.selectbox("Forme des tables", FORMES_TABLE, index=FORMES_TABLE.index(proposition["forme"]))
+            gauche, droite = st.columns(2)
+            places = gauche.number_input("Places par table", min_value=2, max_value=20, value=proposition["places"])
+            places_honneur = droite.number_input(
+                "Places à la table d'honneur", min_value=0, max_value=30, value=proposition["places_honneur"], help="0 : pas de table d'honneur."
+            )
+            elements = st.multiselect("Dans la salle", ELEMENTS_SALLE, default=proposition["elements"], key="elements_salle_photo")
+            entree = self.champs_entree(proposition["entree"])
+
+            if not proposition["entree"]["lue"]:
+                st.caption("AURORE n'a pas vu l'entrée : vérifiez le mur proposé.")
+
+            couleurs = {}
+
+            if proposition["couleurs"]:
+                actuelles = couleurs_salle(self.ctx.jour_j.salle, self.ctx.inspiration.moodboard)
+                gauche, droite = st.columns(2)
+                couleurs = {
+                    "nappe": gauche.color_picker("Nappes (vues sur la photo)", proposition["couleurs"].get("nappe", actuelles["nappe"])),
+                    "accent": droite.color_picker("Fleurs et détails (vus sur la photo)", proposition["couleurs"].get("accent", actuelles["accent"]))
+                }
+            situees = proposition["tables_situees"]
+            garder = not plan.est_une_photo() and st.checkbox(
+                f"Placer les tables comme sur le plan ({pluriel(situees, 'table située', 'tables situées')})" if situees
+                else "Placer les éléments comme sur le plan",
+                value=True
+            )
+            aligner = proposition["alignable"] and st.checkbox(
+                "Aligner les tables en rangées droites", value=True,
+                help="Redresse les rangées d'un croquis tracé à main levée."
+            )
+
+            if st.form_submit_button("Créer ce plan", type="primary", icon=":material/view_in_ar:"):
+                choix = {
+                    "largeur_m": largeur_m, "profondeur_m": profondeur_m, "nombre_tables": nombre,
+                    "forme": forme, "places": places, "places_honneur": places_honneur, "elements": elements,
+                    "entree": entree, "couleurs": couleurs, "aligner": aligner
+                }
+                self.ctx.jour_j.amenager_depuis_photo(plan.salle(choix, garder))
+                st.session_state.pop("salle_photo", None)
+                st.session_state["version_photo_salle"] = st.session_state.get("version_photo_salle", 0) + 1
+                st.session_state["version_placement"] = st.session_state.get("version_placement", 0) + 1
+                st.rerun()
+
 
     def proposer_placement(self, a_placer):
         invites = [
@@ -566,15 +710,17 @@ class VuePlanning(Vue):
             design.bandeau("plan-non-places", "attention", "Pas encore placés :", ", ".join(invite["nom"] for invite in non_places))
 
         disposition = self.disposition_salle(repartition)
+        description = DescriptionSalle(disposition).texte()
         design.afficher_html(f'<div class="papier-plan">{plan_salle_html(disposition)}</div>{legende_plan_html(disposition)}')
         st.caption("Survole une table pour voir qui y est assis.")
+        self.afficher_description(description)
 
         if a_placer:
             self.afficher_placement(a_placer)
             self.afficher_tables(repartition)
             st.download_button(
                 "Télécharger le plan de table (PDF)", icon=":material/download:",
-                data=generer_plan_table_pdf(repartition, self.ctx.fiche_evenement.donnees),
+                data=generer_plan_table_pdf(repartition, self.ctx.fiche_evenement.donnees, description),
                 file_name="plan-de-table.pdf",
                 mime="application/pdf"
             )
@@ -603,6 +749,39 @@ class VuePlanning(Vue):
                 if st.form_submit_button("Placer"):
                     self.ctx.jour_j.placer_element(nom, *emplacement_dans_la_salle(disposition, nom, choix))
                     st.rerun()
+
+            self.afficher_formulaire_entree(disposition["entree"])
+
+
+    @staticmethod
+    def afficher_description(description):
+        with st.container(border=True):
+            st.markdown("**:material/door_open: Depuis l'entrée**")
+            st.caption(description)
+
+
+    def champs_entree(self, entree):
+        """Le mur de l'entrée et sa place le long du mur, à placer dans un formulaire."""
+        murs = list(MURS)
+        gauche, droite = st.columns(2)
+        mur = gauche.selectbox(
+            "Mur de l'entrée", murs, index=murs.index(entree["mur"]), format_func=lambda mur: MURS[mur].capitalize()
+        )
+        position = droite.slider(
+            "Place le long du mur", min_value=0, max_value=100, value=round(entree["position"] * 100), step=5, format="%d %%",
+            help="0 % : à gauche (ou en haut), 100 % : à droite (ou en bas)."
+        )
+
+        return {"mur": mur, "position": position / 100}
+
+
+    def afficher_formulaire_entree(self, entree):
+        with st.form("form_entree"):
+            choix = self.champs_entree(entree)
+
+            if st.form_submit_button("Placer l'entrée"):
+                self.ctx.jour_j.placer_entree(choix["mur"], choix["position"])
+                st.rerun()
 
 
     def afficher_couleurs_salle(self, couleurs):
@@ -655,6 +834,7 @@ class VuePlanning(Vue):
             )
 
         st.caption("Chaise dorée : place occupée d'après le plan de table. Les positions sont aussi celles du Plan de salle.")
+        self.afficher_description(DescriptionSalle(disposition).texte())
         self.afficher_couleurs_salle(couleurs)
         self.afficher_emplacements(disposition)
 

@@ -359,6 +359,63 @@ def test_choisir_la_salle_puis_placer_le_dj():
     assert "Table d'honneur" in charger_donnees(emplacement(dossier_id, "jour_j_data"), {})["salle"]["positions"]
 
 
+def test_creer_la_salle_depuis_une_photo():
+    page, dossier_id = ecran_du_mariage(onglet="planning", section="salle_3d")
+    image = io.BytesIO()
+    Image.new("RGB", (40, 30), "white").save(image, format="PNG")
+    page.session_state["salle_photo"] = {
+        "dossier": dossier_id, "image": image.getvalue(),
+        "lecture": {
+            "type_image": "plan", "largeur_m": 18, "profondeur_m": 12, "remarques": "Plan coté.",
+            "tables": [{"forme": "Ronde", "places": 8, "x": 0.3, "y": 0.6}, {"forme": "Ronde", "places": 8, "x": 0.7, "y": 0.6}],
+            "elements": [{"nom": "Bar", "x": 0.9, "y": 0.4}],
+            "entree": {"mur": "gauche", "position": 0.25}
+        }
+    }
+    page.run()
+
+    assert not page.exception
+    assert any("Plan coté." in texte.value for texte in page.caption)
+
+    bouton(page, "Créer ce plan").click().run()
+    salle = charger_donnees(emplacement(dossier_id, "jour_j_data"), {})["salle"]
+
+    assert not page.exception
+    assert salle["dimensions"] == {"largeur": 720.0, "profondeur": 480.0}
+    assert [table["nom"] for table in salle["tables"]] == ["Table 1", "Table 2"]
+    assert salle["positions"]["Bar"] == [648.0, 192.0]
+    assert "salle_photo" not in page.session_state
+    assert any("18 × 12 m" in texte.value for texte in page.info)
+    assert salle["entree"] == {"mur": "gauche", "position": 0.25}
+    assert any(texte.value.startswith("L'entrée est à gauche du plan.") for texte in page.caption)
+
+
+
+def lire_une_photo_pendant_une_panne():
+    from types import SimpleNamespace
+
+    import httpx
+    import streamlit as st
+    from groq import APIConnectionError
+
+    from ui.planning import VuePlanning
+
+    def panne(*arguments):
+        raise APIConnectionError(request=httpx.Request("POST", "https://api.groq.com"))
+
+    VuePlanning(SimpleNamespace(agent=SimpleNamespace(lire_plan_salle=panne))).lire_photo_salle(b"image")
+    st.write("Le plan reste affiché")
+
+
+def test_une_panne_pendant_la_lecture_de_la_photo_garde_le_plan():
+    page = AppTest.from_function(lire_une_photo_pendant_une_panne).run()
+
+    # Un avertissement, et la suite de la page s'affiche quand même
+    assert not page.exception
+    assert page.warning and "salle_photo" not in page.session_state
+    assert any(texte.value == "Le plan reste affiché" for texte in page.markdown)
+
+
 def test_le_jour_j_le_deroule_se_suit_en_direct():
     page, dossier_id = ecran_du_mariage(onglet="planning", section="deroule")
     remplir(dossier_id)

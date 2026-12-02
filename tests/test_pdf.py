@@ -92,6 +92,12 @@ def test_pdf_du_plan_de_table():
         assert attendu in texte
 
 
+def test_plan_de_table_avec_la_disposition_de_la_salle():
+    texte = lire(generer_plan_table_pdf({"Table 1": []}, EVENEMENT, "L'entrée est en bas du plan."))
+
+    assert "L'entrée est en bas du plan." in texte
+
+
 def test_moodboard_nettoye_et_imprime():
     moodboard = nettoyer_moodboard({
         "titre": "Bohème", "ambiance": "Douce", "couleurs": [{"nom": "Terracotta", "hex": "#CC6644"}, {"nom": "Faux", "hex": "rouge"}, "x"],

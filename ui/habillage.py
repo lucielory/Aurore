@@ -242,6 +242,22 @@ def table_svg(table, numero, prefixe):
     )
 
 
+def entree_svg(entree, largeur, profondeur):
+    """La porte, dessinée sur son mur, avec son nom côté salle."""
+    x, y, demi = entree["x"], entree["y"], entree["largeur"] / 2
+    x, y = min(max(x, 4), largeur - 4), min(max(y, 4), profondeur - 4)
+
+    if entree["mur"] in ("devant", "fond"):
+        trait = f'<line class="plan-entree" x1="{x - demi}" y1="{y}" x2="{x + demi}" y2="{y}"/>'
+        texte_y = y - 14 if entree["mur"] == "devant" else y + 24
+        return f'{trait}<text class="plan-entree-texte" x="{x}" y="{texte_y}">Entrée</text>'
+
+    trait = f'<line class="plan-entree" x1="{x}" y1="{y - demi}" x2="{x}" y2="{y + demi}"/>'
+    texte_x = x + 40 if entree["mur"] == "gauche" else x - 40
+
+    return f'{trait}<text class="plan-entree-texte" x="{texte_x}" y="{y + 5}">Entrée</text>'
+
+
 def plan_salle_html(disposition, prefixe="plan", classe=""):
     largeur, profondeur = disposition["largeur"], disposition["profondeur"]
     tables = [objet for objet in disposition["objets"] if objet["genre"] == "table"]
@@ -251,7 +267,8 @@ def plan_salle_html(disposition, prefixe="plan", classe=""):
     return (
         f'<svg class="plan {classe}" viewBox="0 0 {largeur} {profondeur}" role="img" aria-label="Plan de salle">'
         f"<defs>{hachures_svg(prefixe)}</defs>"
-        f'<rect class="plan-fond" x="4" y="4" width="{largeur - 8}" height="{profondeur - 8}" rx="10"/>{elements}{dessins}</svg>'
+        f'<rect class="plan-fond" x="4" y="4" width="{largeur - 8}" height="{profondeur - 8}" rx="10"/>{elements}{dessins}'
+        f'{entree_svg(disposition["entree"], largeur, profondeur) if disposition.get("entree") else ""}</svg>'
     )
 
 
