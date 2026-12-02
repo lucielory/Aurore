@@ -158,8 +158,8 @@
 .titre-section {
     position: relative;
     display: inline-block;
-    margin: 6px 0 4px;
-    padding-bottom: 10px;
+    margin: 6px 0 20px;
+    padding-bottom: 14px;
     color: var(--encre);
     font-family: var(--police-titre);
     font-size: clamp(24px, 2.4vw, 32px);
