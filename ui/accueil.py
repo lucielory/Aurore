@@ -500,7 +500,7 @@ class VueAccueil(Vue):
                     design.texte_ligne(libelle)
 
                     if libelle in par_libelle:
-                        self.bouton_ouvrir("Ouvrir ses prestataires", f"detail_double_{index}", par_libelle[libelle], "prestataires", "prestataires", False)
+                        self.bouton_ouvrir("Ouvrir ses devis", f"detail_double_{index}", par_libelle[libelle], "budget", "devis", False)
 
             st.caption("Vérifiez avec le prestataire qu'il peut assurer les deux événements, ou choisissez-en un autre pour l'un des clients.")
             return

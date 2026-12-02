@@ -14,7 +14,6 @@ from textes import (
     LIBELLES_PROFIL,
     LIBELLES_SECTIONS,
     ONGLETS,
-    PAGES_GLOBALES,
     PAGES_SANS_DOSSIER,
     message_erreur,
     noms_courts,
@@ -50,7 +49,6 @@ from ui.inspiration import VueInspiration
 from ui.invites import VueInvites
 from ui.messages import VueMessages
 from ui.planning import VuePlanning
-from ui.prestataires import VueCarnetCommun, VuePrestataires
 from ui.statistiques import VueStatistiques
 from ui.vues_partagees import VuesPartagees
 
@@ -78,7 +76,7 @@ class InterfaceUtilisateur(Vue):
         if self.ctx.dossier_id:
             st.button(
                 "Fermer ce client", icon=":material/close:", type="tertiary", key="fermer_dossier",
-                on_click=fermer_dossier, args=(ouverte if ouverte in PAGES_GLOBALES else "accueil",)
+                on_click=fermer_dossier
             )
 
         if choix and choix != self.ctx.dossier_id:
@@ -246,7 +244,6 @@ class InterfaceUtilisateur(Vue):
         afficheurs = {
             "accueil": VueAccueil(self.ctx).afficher_tableau_de_bord,
             "liste_clients": VueClients(self.ctx).afficher_clients,
-            "prestataires": VueCarnetCommun(self.ctx).afficher_carnet,
             "statistiques": VueStatistiques(self.ctx).afficher_statistiques
         }
 
@@ -317,7 +314,6 @@ class InterfaceUtilisateur(Vue):
                 "a_envoyer": lambda: VueMessages(self.ctx).afficher_messages(suggestions),
                 "fiche": VueFiche(self.ctx).afficher_fiche_client,
                 "invites": VueInvites(self.ctx).afficher_invites,
-                "prestataires": VuePrestataires(self.ctx).afficher_prestataires,
                 "documents": VueDocuments(self.ctx).afficher_documents,
                 "budget": VueBudget(self.ctx).afficher_budget,
                 "devis": lambda: VueBudget(self.ctx).afficher_devis(profil),

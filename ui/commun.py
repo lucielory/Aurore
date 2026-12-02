@@ -29,8 +29,7 @@ OUI_NON = {AUCUN: None, "Oui": True, "Non": False}
 SECTIONS = {
     "messages": ["discussion", "a_envoyer"],
     "planning": ["agenda", "deroule", "plan_salle", "salle_3d"],
-    "prestataires": ["prestataires", "documents"],
-    "budget": ["budget", "devis"],
+    "budget": ["budget", "devis", "documents"],
     "inspiration": ["moodboard", "adresses", "photos", "droit_image", "avis", "instagram"]
 }
 
@@ -56,7 +55,7 @@ CONFIG_COLONNES_DEROULE = {
 
 ESPACES = {
     ORGANISATEUR: [
-        "accueil", "liste_clients", "messages", "fiche", "planning", "prestataires", "budget", "invites", "inspiration", "statistiques"
+        "accueil", "liste_clients", "messages", "fiche", "planning", "budget", "invites", "inspiration", "statistiques"
     ],
     CLIENTS: ["recap", "budget_client", "invitations", "discussion"]
 }

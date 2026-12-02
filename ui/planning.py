@@ -298,7 +298,7 @@ class VuePlanning(Vue):
                 texte = f"{double['prestataire']} est réservé deux fois le {date.fromisoformat(double['date']):%d/%m/%Y} ({autres})."
 
                 with design.bandeau(f"jourj-conflit-{index}", "attention", "Conflit :", texte):
-                    st.button("Résoudre", key=f"resoudre_{index}", type="primary", on_click=ouvrir_onglet, args=(self.ctx.profil, "prestataires"))
+                    st.button("Résoudre", key=f"resoudre_{index}", type="primary", on_click=ouvrir_onglet, args=(self.ctx.profil, "budget", "devis"))
 
         if soleil:
             design.bandeau(

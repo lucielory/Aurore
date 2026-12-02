@@ -131,7 +131,7 @@ class Contexte:
 
     def interroger_documents(self, question):
         if not self.documents.documents:
-            raise ValueError("Aucun document dans ce dossier. Ajoutez-en dans Prestataires › Documents.")
+            raise ValueError("Aucun document dans ce dossier. Ajoutez-en dans Budget & devis › Documents.")
 
         return ouvrir_rag().interroger(question, self.dossier_id)
 
