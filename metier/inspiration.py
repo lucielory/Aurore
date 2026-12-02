@@ -22,6 +22,10 @@ CATEGORIES_BEAUTE = {
 
 COULEUR_PAR_DEFAUT = "#CCCCCC"
 
+ENCRE_PDF = (25, 34, 57)
+ENCRE_DOUCE_PDF = (69, 77, 97)
+ACCENT_PDF = (9, 117, 87)
+
 IMAGES_PAR_LIGNE_PDF = 3
 ESPACE_IMAGES_PDF = 4
 
@@ -128,7 +132,7 @@ def ajouter_images_pdf(
     """Une rangée d'images par élément, puis les crédits des photos."""
     largeur = (pdf.epw - 2 * ESPACE_IMAGES_PDF) / IMAGES_PAR_LIGNE_PDF
     pdf.add_page()
-    pdf.set_text_color(60, 60, 60)
+    pdf.set_text_color(*ENCRE_PDF)
 
     for element, liste in images.items():
         if pdf.get_y() + largeur + 12 > pdf.page_break_trigger:
@@ -164,14 +168,16 @@ def generer_moodboard_pdf(
     pdf.add_page()
 
     pdf.set_font("Helvetica", "", 11)
-    pdf.set_text_color(150, 100, 125)
+    pdf.set_text_color(*ACCENT_PDF)
     pdf.cell(0, 6, texte_pdf(f"Moodboard - {noms}" if noms else "Moodboard"), new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("Times", "BI", 28)
+    pdf.set_text_color(*ENCRE_PDF)
+    pdf.set_font("Helvetica", "", 28)
     pdf.cell(0, 14, texte_pdf(moodboard["titre"]), new_x="LMARGIN", new_y="NEXT")
 
-    pdf.set_text_color(60, 60, 60)
-    pdf.set_font("Times", "", 12)
+    pdf.set_text_color(*ENCRE_DOUCE_PDF)
+    pdf.set_font("Helvetica", "", 12)
     pdf.multi_cell(0, 6, texte_pdf(moodboard["ambiance"]))
+    pdf.set_text_color(*ENCRE_PDF)
     pdf.ln(8)
 
     taille = 30
@@ -180,7 +186,7 @@ def generer_moodboard_pdf(
     for index, couleur in enumerate(moodboard["couleurs"][:6]):
         x = pdf.l_margin + index * (taille + 2)
         pdf.set_fill_color(*hex_vers_rgb(couleur["hex"]))
-        pdf.rect(x, y, taille, taille, style="F")
+        pdf.rect(x, y, taille, taille, style="F", round_corners=True, corner_radius=3)
         pdf.set_xy(x, y + taille + 1)
         pdf.set_font("Helvetica", "", 8)
         pdf.multi_cell(taille, 4, texte_pdf(f"{couleur['nom']}\n{couleur['hex']}"), align="C")
@@ -198,7 +204,7 @@ def generer_moodboard_pdf(
         pdf.set_font("Helvetica", "B", 11)
         pdf.cell(0, 7, texte_pdf("Inspirations Pinterest (cliquer pour ouvrir)"), new_x="LMARGIN", new_y="NEXT")
         pdf.set_font("Helvetica", "U", 11)
-        pdf.set_text_color(150, 100, 125)
+        pdf.set_text_color(*ACCENT_PDF)
 
         for element, lien in moodboard["liens"].items():
             pdf.cell(0, 7, texte_pdf(f"> {element}"), link=lien, new_x="LMARGIN", new_y="NEXT")

@@ -1,0 +1,719 @@
+/* Accueil : le faire-part du jour (héros, save the date, journée, à faire, événements, AURORE, démonstration) */
+
+/* Grilles de la page */
+
+.st-key-accueil-heros > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
+.st-key-accueil-grille > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {
+    flex-wrap: nowrap;
+    gap: 24px 56px;
+}
+
+.stApp .st-key-accueil-heros [data-testid="stColumn"]:first-child { flex: 3 1 0; }
+
+.stApp .st-key-accueil-heros [data-testid="stColumn"]:last-child { flex: 2 1 0; }
+
+.stApp .st-key-accueil-grille [data-testid="stColumn"]:first-child { flex: 7 1 0; }
+
+.stApp .st-key-accueil-grille [data-testid="stColumn"]:last-child { flex: 5 1 0; }
+
+.stApp :is(.st-key-accueil-heros, .st-key-accueil-grille) [data-testid="stColumn"] {
+    width: auto;
+    min-width: 0;
+}
+
+.st-key-accueil-heros { padding-top: 10px; }
+
+.st-key-accueil-grille { margin-top: 56px; }
+
+.st-key-accueil-grille [data-testid="stColumn"] > [data-testid="stVerticalBlock"] { gap: 0; }
+
+/* En-tête : date, salutation, prochain jour J */
+
+.stApp .accueil-entete :is(p, h1) {
+    margin: 0;
+    padding: 0;
+}
+
+.stApp .accueil-entete .ligne-date {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 18px 0;
+    color: var(--encre-2);
+    font-size: 14.5px;
+}
+
+.accueil-entete .ligne-date .symbole {
+    color: var(--dorure-3);
+    font-size: 18px;
+}
+
+.accueil-entete sup { line-height: 0; }
+
+.stApp .accueil-entete h1 {
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: clamp(56px, 7.4vw, 112px);
+    font-weight: 300;
+    line-height: 0.98;
+    letter-spacing: -0.025em;
+}
+
+:root[data-theme="light"] .stApp .accueil-entete h1 { font-weight: 400; }
+
+.accueil-entete h1 .dorure-texte {
+    padding-right: 0.05em;
+    font-weight: 500;
+}
+
+:root[data-theme="light"] .accueil-entete h1 .dorure-texte { background-size: 100% 100%; }
+
+.accueil-entete [data-testid="stHeaderActionElements"] { display: none; }
+
+.stApp .accueil-entete .chapeau {
+    max-width: 58ch;
+    margin-top: 20px;
+    color: var(--encre-2);
+    font-size: 17px;
+}
+
+/* Repères du jour : grands chiffres cliquables séparés d'un filet doré */
+
+.st-key-accueil-reperes {
+    flex-wrap: wrap;
+    gap: 0;
+    margin-top: 34px;
+}
+
+.st-key-accueil-reperes > [data-testid="stLayoutWrapper"] {
+    flex: none;
+    width: auto;
+}
+
+[class*="st-key-repere-"] {
+    position: relative;
+    gap: 0;
+    padding: 6px 22px 6px 18px;
+    justify-content: center;
+    min-height: 56px;
+}
+
+.st-key-repere-rdv { padding-left: 0; }
+
+[class*="st-key-repere-"]:not(.st-key-repere-rdv)::before {
+    content: "";
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    left: 0;
+    width: 1px;
+    background: linear-gradient(var(--dorure-1), var(--dorure-2), var(--dorure-3));
+    opacity: 0.6;
+}
+
+.stApp .repere {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+}
+
+.repere b {
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: 46px;
+    font-weight: 600;
+    line-height: 1;
+    transition: transform 0.2s var(--sortie);
+}
+
+.stApp .repere span {
+    max-width: 9ch;
+    color: var(--encre-2);
+    font-size: 14px;
+    line-height: 1.25;
+}
+
+[class*="st-key-repere-"]:hover .repere b { transform: translateY(-2px); }
+
+[class*="st-key-repere-"] [data-testid="stElementContainer"]:has(.stButton) {
+    position: absolute;
+    inset: 0;
+    width: auto;
+}
+
+.stApp [class*="st-key-repere-"] .stButton,
+.stApp [class*="st-key-repere-"] .stButton button {
+    width: 100%;
+    height: 100%;
+}
+
+.stApp [class*="st-key-repere-"] .stButton button {
+    border-radius: var(--rayon-m);
+    background: transparent;
+}
+
+[class*="st-key-repere-"] .stButton button p {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* Cartes urgentes : paiements et conflits à traiter maintenant */
+
+.st-key-accueil-urgences {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 18px;
+    margin-top: 12px;
+}
+
+.st-key-accueil-urgences [class*="st-key-alerte-"] {
+    height: 100%;
+    gap: 6px;
+}
+
+.st-key-accueil-urgences .tag { color: var(--encre); }
+
+.st-key-accueil-urgences .tag.danger .symbole { color: var(--danger); }
+
+.st-key-accueil-urgences .tag.attention .symbole { color: var(--attention); }
+
+.stApp .st-key-accueil-urgences .carte-alerte .details { margin-bottom: 4px; }
+
+.st-key-accueil-urgences [class*="st-key-alerte-"] > [data-testid="stElementContainer"]:has(.stButton) {
+    margin-top: auto;
+    padding-top: 10px;
+}
+
+/* Save the date du dossier actif : carton en couleurs inversées */
+
+.st-key-accueil-save-the-date {
+    position: relative;
+    gap: 18px;
+    max-width: 420px;
+    margin-left: auto;
+    padding: 30px 30px 26px;
+    border-radius: var(--rayon-l);
+    background: var(--carton);
+    color: var(--carton-encre);
+    box-shadow: var(--ombre-2);
+}
+
+:root[data-theme="light"] .st-key-accueil-save-the-date {
+    background:
+        radial-gradient(60% 45% at 92% 0%, color-mix(in srgb, var(--pastel-1) 22%, transparent), transparent 70%),
+        var(--carton);
+}
+
+.st-key-accueil-save-the-date::before {
+    content: "";
+    position: absolute;
+    inset: 9px;
+    border-radius: calc(var(--rayon-l) - 9px);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--carton-encre) 12%, transparent);
+    pointer-events: none;
+}
+
+.save-the-date {
+    display: grid;
+    gap: 18px;
+}
+
+.stApp .save-the-date :is(p, h2, dl, dd, hr) {
+    margin: 0;
+    padding: 0;
+}
+
+.save-the-date .haut {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+}
+
+.save-the-date .monogramme {
+    width: 64px;
+    height: 64px;
+}
+
+.save-the-date .monogramme :is(.anneau, .brin, text) { stroke: var(--pastel-3); }
+
+.save-the-date .monogramme text { fill: var(--pastel-3); }
+
+.stApp .save-the-date .cle {
+    color: var(--carton-encre-3);
+    font-size: 14px;
+    line-height: 1.2;
+}
+
+.stApp .save-the-date h2 {
+    margin: 2px 0 4px;
+    color: var(--carton-encre);
+    font-family: var(--police-titre);
+    font-size: 30px;
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+}
+
+.save-the-date [data-testid="stHeaderActionElements"] { display: none; }
+
+.stApp .save-the-date .quand {
+    color: var(--carton-encre-2);
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+.save-the-date .rebours {
+    display: grid;
+    justify-items: end;
+    gap: 4px;
+    text-align: right;
+}
+
+.save-the-date .rebours b {
+    display: block;
+    font-family: var(--police-titre);
+    font-size: 34px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.02em;
+}
+
+.save-the-date .rebours span {
+    color: var(--carton-encre-3);
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.stApp .save-the-date .filet-dore {
+    height: 1.5px;
+    border: 0;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--pastel-1), var(--pastel-2));
+    opacity: 0.8;
+}
+
+.save-the-date dl {
+    display: grid;
+    gap: 14px;
+}
+
+.save-the-date dt {
+    color: var(--carton-encre-3);
+    font-size: 14px;
+}
+
+.stApp .save-the-date dd {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+    color: var(--carton-encre);
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.save-the-date .point {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.save-the-date .point.danger { background: var(--danger); }
+
+.save-the-date .point.attention { background: var(--attention); }
+
+.save-the-date .jauge {
+    height: 6px;
+    margin-top: 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--carton-encre) 12%, transparent);
+}
+
+.save-the-date .jauge span {
+    display: block;
+    width: var(--part);
+    height: 100%;
+    border-radius: 4px;
+    background: var(--pastel-1);
+}
+
+.stApp .st-key-accueil-save-the-date [data-testid="stBaseButton-primary"] {
+    background: var(--carton-encre);
+    color: var(--carton);
+}
+
+.stApp .st-key-accueil-save-the-date [data-testid="stBaseButton-primary"]:hover {
+    background: color-mix(in srgb, var(--carton-encre) 86%, var(--carton));
+    color: var(--carton);
+}
+
+/* Aujourd'hui : en-tête, frise de la journée et programme */
+
+.st-key-accueil-tete-jour {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.st-key-accueil-tete-jour > [data-testid="stElementContainer"] { width: auto; }
+
+.stApp .resume {
+    margin: 0;
+    color: var(--encre-3);
+    font-size: 14px;
+}
+
+.frise-jour {
+    position: relative;
+    height: 64px;
+    margin: 4px 8px 6px;
+}
+
+.frise-jour > span {
+    position: absolute;
+    left: var(--x);
+    transform: translateX(-50%);
+}
+
+.frise-jour .rail {
+    left: 0;
+    right: 0;
+    top: 30px;
+    height: 1.5px;
+    border-radius: 1px;
+    background: var(--filet-2);
+    transform: none;
+}
+
+.frise-jour .trait {
+    top: 24px;
+    width: 1px;
+    height: 12px;
+    background: var(--encre-3);
+}
+
+.frise-jour .point-rdv {
+    top: 26px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1.5px var(--encre-2);
+}
+
+.frise-jour .point-maintenant {
+    top: 27px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--encre);
+}
+
+.frise-jour .libelle {
+    color: var(--encre-3);
+    font-size: 14px;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.frise-jour .libelle.haut { top: 2px; }
+
+.frise-jour .libelle.bas { top: 46px; }
+
+.frise-jour .libelle.maintenant {
+    color: var(--encre);
+    font-weight: 500;
+}
+
+[class*="st-key-accueil-rdv-"] {
+    flex-wrap: nowrap;
+    gap: 16px;
+    padding: 16px 0;
+    box-shadow: inset 0 1px var(--filet);
+}
+
+[class*="st-key-accueil-rdv-"] > [data-testid="stElementContainer"]:first-child {
+    flex: 1;
+    min-width: 0;
+}
+
+[class*="st-key-accueil-rdv-"] > [data-testid="stElementContainer"]:has(.stButton) { width: auto; }
+
+.rdv {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 16px;
+}
+
+.stApp .rdv p { margin: 0; }
+
+.rdv time {
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: 22px;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.stApp .rdv .titre {
+    color: var(--encre);
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.stApp .rdv .detail {
+    color: var(--encre-3);
+    font-size: 14px;
+}
+
+.rdv .etat {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.rdv .etat .symbole { font-size: 15px; }
+
+.rdv .etat.passe,
+.rdv .etat.en_cours { color: var(--ok); }
+
+.rdv .etat.a_venir { color: var(--info); }
+
+.rdv-fin {
+    padding: 16px 0;
+    box-shadow: inset 0 1px var(--filet);
+}
+
+.rdv-fin time {
+    color: var(--encre-2);
+    font-size: 18px;
+}
+
+.stApp .rdv-fin p { color: var(--encre-2); }
+
+.stApp :is([class*="st-key-accueil-rdv-"], [class*="st-key-carton-accueil-evenement-"]) [data-testid="stBaseButton-secondary"] {
+    min-height: 34px;
+    padding: 0 14px;
+    font-size: 14px;
+}
+
+/* Cartons « À faire » et « Prochains événements » : coins échancrés comme un faire-part */
+
+.st-key-accueil-a-faire { gap: 14px; }
+
+.st-key-accueil-evenements {
+    gap: 10px;
+    margin-top: 52px;
+}
+
+.st-key-accueil-a-faire .titre-section,
+.st-key-accueil-evenements .titre-section { margin-bottom: 4px; }
+
+[class*="st-key-carton-accueil-"] {
+    gap: 4px;
+    transition: transform 0.18s var(--sortie);
+}
+
+[class*="st-key-enveloppe-accueil-"]:hover [class*="st-key-carton-accueil-"] { transform: translateY(-2px); }
+
+.stApp [class*="st-key-carton-accueil-"] p { margin: 0; }
+
+.stApp [class*="st-key-carton-accueil-"] .titre {
+    color: var(--encre);
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.stApp [class*="st-key-carton-accueil-"] .detail {
+    color: var(--encre-3);
+    font-size: 14px;
+}
+
+[class*="st-key-carton-accueil-"] > [data-testid="stElementContainer"]:has(.stButton) { margin-top: 10px; }
+
+[class*="st-key-carton-accueil-evenement-"] {
+    flex-wrap: nowrap;
+    gap: 14px;
+    padding: 16px 18px;
+}
+
+[class*="st-key-carton-accueil-evenement-"] > [data-testid="stElementContainer"]:first-child {
+    flex: 1;
+    min-width: 0;
+}
+
+[class*="st-key-carton-accueil-evenement-"] > [data-testid="stElementContainer"]:has(.stButton) {
+    width: auto;
+    margin-top: 0;
+}
+
+.evenement {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+}
+
+.evenement .monogramme {
+    width: 52px;
+    height: 52px;
+}
+
+.evenement .rebours {
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: 30px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+}
+
+/* Demander à AURORE et dernier échange */
+
+.st-key-accueil-demander {
+    gap: 0;
+    margin-top: 52px;
+}
+
+.st-key-accueil-demander .st-key-raccourcis { margin: 18px 0 22px; }
+
+.st-key-carte-accueil-echange { gap: 12px; }
+
+/* Données de démonstration */
+
+.st-key-accueil-demo {
+    gap: 10px;
+    margin-top: 52px;
+    padding: 16px 18px;
+    border-radius: var(--rayon-m);
+    background: var(--surface);
+    box-shadow: var(--ombre-1);
+}
+
+.stApp .demo {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 0;
+    color: var(--encre);
+    font-size: 14.5px;
+    line-height: 1.5;
+}
+
+.demo .symbole {
+    margin-top: 2px;
+    color: var(--info);
+    font-size: 18px;
+}
+
+.demo b {
+    margin-right: 4px;
+    font-weight: 500;
+}
+
+.st-key-accueil-demo [data-testid="stElementContainer"]:has(.stButton) { margin-left: 18px; }
+
+/* Tablette : le héros passe sur une colonne */
+
+@media (max-width: 1100px) {
+    :is(.st-key-accueil-heros, .st-key-accueil-grille) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
+
+    .stApp :is(.st-key-accueil-heros, .st-key-accueil-grille) [data-testid="stColumn"]:is(:first-child, :last-child) { flex: 1 1 100%; }
+
+    .st-key-accueil-save-the-date { margin: 8px 0 0; }
+}
+
+/* Mobile */
+
+@media (max-width: 767px) {
+    .stApp .accueil-entete .ligne-date {
+        align-items: flex-start;
+        margin: 10px 0 14px;
+        font-size: 14px;
+    }
+
+    .stApp .accueil-entete h1 { font-size: 56px; }
+
+    .st-key-accueil-reperes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px 0;
+        margin-top: 18px;
+    }
+
+    [class*="st-key-repere-"],
+    .st-key-repere-rdv { padding: 6px 0; }
+
+    [class*="st-key-repere-"]:not(.st-key-repere-rdv)::before { display: none; }
+
+    .repere b {
+        min-width: 30px;
+        font-size: 40px;
+    }
+
+    .st-key-accueil-urgences { grid-template-columns: minmax(0, 1fr); }
+
+    .st-key-accueil-save-the-date {
+        max-width: none;
+        padding: 24px 22px 22px;
+    }
+
+    .save-the-date .haut { grid-template-columns: 52px minmax(0, 1fr) auto; }
+
+    .save-the-date .monogramme {
+        width: 52px;
+        height: 52px;
+    }
+
+    .stApp .save-the-date h2 { font-size: 26px; }
+
+    .save-the-date .rebours b { font-size: 28px; }
+
+    .st-key-accueil-grille,
+    .st-key-accueil-demander,
+    .st-key-accueil-demo { margin-top: 32px; }
+
+    .frise-jour { height: 84px; }
+
+    .frise-jour .libelle.maintenant { top: 66px; }
+
+    .rdv { grid-template-columns: 64px minmax(0, 1fr); }
+
+    .rdv time { font-size: 18px; }
+
+    .rdv .etat { grid-column: 2; }
+
+    .stApp :is([class*="st-key-accueil-rdv-"], [class*="st-key-carton-accueil-evenement-"]) [data-testid="stBaseButton-secondary"] { min-height: 44px; }
+
+    [class*="st-key-carton-accueil-evenement-"] { flex-wrap: wrap; }
+
+    [class*="st-key-carton-accueil-evenement-"] > [data-testid="stElementContainer"]:first-child { flex-basis: 100%; }
+
+    .evenement { grid-template-columns: 44px minmax(0, 1fr) auto; }
+
+    .evenement .monogramme {
+        width: 44px;
+        height: 44px;
+    }
+
+    [class*="st-key-carton-accueil-evenement-"] > [data-testid="stElementContainer"]:has(.stButton) { margin-left: 58px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .repere b,
+    [class*="st-key-carton-accueil-"] { transition: none; }
+}

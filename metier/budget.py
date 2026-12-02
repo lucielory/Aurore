@@ -60,6 +60,9 @@ class Budget:
     def total_engage(self) -> int:
         return sum(self.engage_du_poste(poste) for poste in self.postes)
 
+    def total_paye(self) -> int:
+        return sum(self.depense_du_poste(poste) for poste in self.postes)
+
     def resume(self) -> list[dict]:
         return [
             {"nom": poste["nom"], "montant_prevu": poste["montant_prevu"], "engage": self.engage_du_poste(poste)}

@@ -1,0 +1,533 @@
+/* Planning : agenda, déroulé du jour J, plan de salle, salle 3D */
+
+.stApp :is(
+    .en-direct,
+    .rail-jour,
+    .rail-jour li,
+    .triptyque p,
+    .meta-plan,
+    .legende-plan,
+    .legende-plan li,
+    .carte-table p
+) { margin: 0; }
+
+/* Pastille « En direct » */
+
+.en-direct {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    height: 44px;
+    padding: 0 18px;
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: var(--ombre-1);
+    color: var(--encre);
+    font-size: 15px;
+}
+
+.en-direct b { font-weight: 500; }
+
+.pouls {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--dorure-2);
+    animation: pouls 2.4s ease-out infinite;
+}
+
+@keyframes pouls {
+    from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--dorure-2) 60%, transparent); }
+    to { box-shadow: 0 0 0 10px transparent; }
+}
+
+/* Rail de la journée : lumière du soleil et moments clés, sans dégradé */
+
+.rail-jour {
+    position: relative;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    padding: 22px 0 6px;
+    list-style: none;
+}
+
+.rail-jour::before {
+    content: "";
+    position: absolute;
+    top: 29px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--filet-2);
+}
+
+.rail-jour li {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    padding: 22px 12px 0 0;
+    color: var(--encre-2);
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.rail-jour li::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 0;
+    box-sizing: border-box;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--encre-3);
+    border-radius: 50%;
+    background: var(--fond);
+}
+
+.rail-jour li.passe::before { background: var(--encre-3); }
+
+.rail-jour li.doree::before {
+    border-color: var(--dorure-3);
+    background: var(--dorure-3);
+}
+
+.rail-jour li.maintenant::before {
+    top: -1px;
+    left: -3px;
+    width: 18px;
+    height: 18px;
+    border-color: var(--encre);
+    background: var(--dorure-1);
+}
+
+.rail-jour .libelle { color: var(--encre-3); }
+
+.rail-jour time {
+    color: var(--encre-2);
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.rail-jour .maintenant :is(.libelle, time) { color: var(--encre); }
+
+.rail-jour .maintenant .libelle { font-weight: 500; }
+
+.rail-jour .detail { display: none; }
+
+.rail-jour .detail.sous { display: block; }
+
+/* Triptyque : le moment phare, la suite, la soirée */
+
+.triptyque {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr 1fr;
+    gap: 16px;
+    margin: 8px 0 20px;
+}
+
+.triptyque.cartes-2 { grid-template-columns: 1.6fr 1fr; }
+
+.triptyque.cartes-1 { grid-template-columns: minmax(0, 1fr); }
+
+.moment-phare {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    padding: 26px 28px;
+    border-radius: var(--rayon-l);
+    background: var(--surface);
+    box-shadow: var(--ombre-2);
+    color: var(--encre);
+    color-scheme: dark;
+    isolation: isolate;
+}
+
+.moment-phare::before {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    z-index: -1;
+    padding: 1px;
+    border-radius: var(--rayon-m);
+    background: var(--dorure);
+    opacity: 0.7;
+    mask: linear-gradient(currentColor 0 0) content-box exclude, linear-gradient(currentColor 0 0);
+    pointer-events: none;
+}
+
+.moment-phare .etiquette {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.stApp .moment-phare .titre {
+    padding: 0;
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: clamp(34px, 3.6vw, 52px);
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+}
+
+.moment-phare .ligne {
+    color: var(--encre-2);
+    font-size: 15px;
+}
+
+.moment-phare .ligne b {
+    color: var(--encre);
+    font-weight: 500;
+}
+
+.moment-phare .jauge {
+    display: block;
+    width: 100%;
+    height: 4px;
+    margin-top: 14px;
+}
+
+.moment-phare .jauge .piste { fill: var(--filet-2); }
+
+.moment-phare .jauge .avance { fill: var(--dorure-1); }
+
+.moment-suite {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    padding: 24px 26px;
+    border-radius: var(--rayon-l);
+    background: var(--surface);
+    box-shadow: var(--ombre-1);
+}
+
+.moment-suite .sur-titre {
+    color: var(--encre-3);
+    font-size: 14px;
+}
+
+.moment-suite .texte {
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: 21px;
+    font-weight: 400;
+    line-height: 1.3;
+}
+
+/* Grille du jour J : le déroulé à gauche, la salle à droite */
+
+.st-key-jourj-grille { margin-top: 12px; }
+
+.stApp .st-key-jourj-actions {
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 6px 0 10px;
+}
+
+.st-key-jourj-edition { margin-bottom: 12px; }
+
+/* Plan de salle : papier, tables hachurées, chaises */
+
+.stApp .st-key-jourj-titre-plan {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 12px;
+}
+
+.meta-plan {
+    padding-bottom: 14px;
+    color: var(--encre-2);
+    font-size: 14px;
+}
+
+.papier-plan {
+    padding: 14px;
+    border-radius: var(--rayon-l);
+    background: var(--papier-plan);
+    box-shadow: var(--ombre-1);
+}
+
+.plan {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.plan-fond {
+    fill: none;
+    stroke: var(--encre-2);
+    stroke-width: 2;
+}
+
+.plan .teinte-1 { color: var(--dorure-1); }
+
+.plan .teinte-2 { color: var(--dorure-2); }
+
+.plan .teinte-3 { color: var(--dorure-3); }
+
+.plan .teinte-4 { color: var(--dorure-4); }
+
+.plan .hachure line {
+    stroke: currentColor;
+    stroke-width: 1.4;
+    opacity: 0.55;
+}
+
+.plan-table {
+    stroke: currentColor;
+    stroke-width: 2.5;
+}
+
+.plan-zone {
+    stroke: var(--encre-3);
+    stroke-width: 1.6;
+}
+
+.plan-zone.piste { stroke: currentColor; }
+
+.plan { overflow: visible; }
+
+.plan .plan-bulle {
+    display: none;
+    pointer-events: none;
+}
+
+.plan g:hover > .plan-bulle { display: inline; }
+
+.plan .plan-bulle rect {
+    fill: var(--encre);
+    filter: drop-shadow(0 4px 8px var(--ombre-teinte));
+}
+
+.plan .plan-bulle text {
+    fill: var(--fond);
+    font-size: 12px;
+}
+
+.plan text {
+    fill: var(--encre);
+    font-family: var(--police-texte);
+    font-size: 15px;
+    font-weight: 500;
+    text-anchor: middle;
+}
+
+.plan .plan-compte {
+    fill: var(--encre-2);
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.plan .chaise circle {
+    fill: var(--papier-plan);
+    stroke: currentColor;
+    stroke-width: 1.5;
+}
+
+.plan .chaise.occupee circle { fill: color-mix(in srgb, currentColor 22%, var(--papier-plan)); }
+
+.plan .chaise text { font-size: 11px; }
+
+.apercu .chaise text,
+.salle-apercu .chaise text { display: none; }
+
+.stApp .legende-plan {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 12px 0 14px;
+    padding: 0;
+    color: var(--encre-2);
+    font-size: 14px;
+    list-style: none;
+}
+
+.legende-plan b {
+    color: var(--encre);
+    font-weight: 500;
+}
+
+/* Aperçu de la salle en relief */
+
+.salle-apercu {
+    display: grid;
+    place-items: center;
+    height: 220px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    border-radius: var(--rayon-l);
+    background: linear-gradient(var(--puits), var(--fond));
+    box-shadow: var(--ombre-1);
+    perspective: 900px;
+}
+
+.salle-apercu .perspective {
+    width: 78%;
+    transform: rotateX(50deg) rotateZ(-8deg);
+}
+
+/* Cartes des tables */
+
+.st-key-plan-tables {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.carte-table {
+    display: grid;
+    gap: 4px;
+    height: 100%;
+    padding: 18px 20px;
+    border-radius: var(--rayon-l);
+    background: var(--surface);
+    box-shadow: var(--ombre-1);
+}
+
+.carte-table .nom {
+    color: var(--encre);
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.carte-table .nom .chiffre {
+    color: var(--encre-2);
+    font-weight: 400;
+}
+
+.stApp .carte-table :is(.invites, .regimes) {
+    color: var(--encre-2);
+    font-size: 14px;
+}
+
+.stApp .carte-table .regimes {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--encre-3);
+}
+
+.carte-table .regimes .symbole { font-size: 16px; }
+
+/* Agenda : un rendez-vous par carte */
+
+.st-key-agenda-liste { gap: 12px; }
+
+[class*="st-key-rdv-"] {
+    gap: 12px;
+    padding: 16px 20px;
+    border-radius: var(--rayon-l);
+    background: var(--surface);
+    box-shadow: var(--ombre-1);
+}
+
+.st-key-agenda-exports {
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+/* Salle 3D */
+
+.st-key-salle-3d {
+    overflow: hidden;
+    border-radius: var(--rayon-l);
+    box-shadow: var(--ombre-1);
+}
+
+/* Mobile */
+
+@media (max-width: 767px) {
+    .st-key-jourj-direct { justify-content: flex-start; }
+
+    .rail-jour {
+        grid-auto-columns: auto;
+        grid-auto-flow: row;
+        gap: 12px;
+        padding: 4px 0 8px;
+    }
+
+    .rail-jour::before {
+        top: 12px;
+        bottom: 12px;
+        left: 76px;
+        right: auto;
+        width: 2px;
+        height: auto;
+    }
+
+    .rail-jour li {
+        grid-template-columns: 62px minmax(0, 1fr);
+        column-gap: 30px;
+        align-items: baseline;
+        padding: 0;
+    }
+
+    .rail-jour li::before {
+        top: 6px;
+        left: 71px;
+    }
+
+    .rail-jour li.maintenant::before {
+        top: 3px;
+        left: 68px;
+    }
+
+    .rail-jour .libelle { display: none; }
+
+    .rail-jour time {
+        color: var(--encre);
+        font-size: 15px;
+    }
+
+    .rail-jour .detail {
+        display: block;
+        font-size: 15px;
+    }
+
+    .rail-jour .maintenant .detail {
+        color: var(--encre);
+        font-weight: 500;
+    }
+
+    .triptyque,
+    .triptyque.cartes-2 { grid-template-columns: minmax(0, 1fr); }
+
+    .st-key-jourj-grille > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {
+        flex-direction: column;
+        gap: 44px;
+    }
+
+    .st-key-jourj-grille > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+        width: 100%;
+        min-width: 100%;
+    }
+
+    .stApp .st-key-jourj-actions [data-testid="stElementContainer"] { flex: 1 1 100%; }
+
+    .st-key-jourj-actions button { width: 100%; }
+
+    .st-key-plan-tables { grid-template-columns: minmax(0, 1fr); }
+
+    [class*="st-key-rdv-"] .texte-ligne {
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 14px;
+    }
+
+    [class*="st-key-rdv-"] .texte-ligne > div { flex-basis: calc(100% - 92px); }
+
+    [class*="st-key-rdv-"] .texte-ligne .tag { margin-left: 78px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pouls { animation: none; }
+}

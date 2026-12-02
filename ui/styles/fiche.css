@@ -1,0 +1,135 @@
+/* Fiche client : cartes de la fiche, sous-titres, consentements, historique et zone de suppression */
+
+/* Cartes : mêmes marges intérieures que les cartes du kit */
+
+.stApp [class*="st-key-carte-fiche"] {
+    gap: 14px;
+    padding: 24px 26px 26px;
+}
+
+/* Sous-titres des groupes de champs */
+
+.fiche-sous-titre {
+    display: grid;
+    gap: 2px;
+    margin: 16px 0 calc(1rem + 2px);
+    color: var(--encre);
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.fiche-sous-titre .aide {
+    color: var(--encre-3);
+    font-size: 14px;
+    font-weight: 400;
+}
+
+.stApp [class*="st-key-carte-fiche"] [data-testid="stElementContainer"]:first-child .fiche-sous-titre { margin-top: 0; }
+
+/* Formulaire : un seul bouton plein, aligné à droite */
+
+.stApp .st-key-carte-fiche [data-testid="stElementContainer"]:has([data-testid="stFormSubmitButton"]) {
+    align-self: flex-end;
+    margin-top: 8px;
+}
+
+/* Changement de type : alerte et actions sous le rail */
+
+.stApp .st-key-fiche-changement-type { gap: 10px; }
+
+/* Consentements au droit à l'image */
+
+.stApp [class*="st-key-consentement-image-"] {
+    gap: 12px;
+    padding: 6px 0;
+    box-shadow: inset 0 -1px var(--filet);
+}
+
+.stApp [class*="st-key-form_droit_image_"] { margin-top: 12px; }
+
+.consentement-ligne {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: 0 0 1rem;
+    color: var(--encre);
+}
+
+.consentement-ligne b { font-weight: 500; }
+
+.consentement-ligne .date {
+    color: var(--encre-3);
+    font-size: 14px;
+}
+
+/* Historique des échanges */
+
+.stApp [class*="st-key-carte-echange-"] {
+    gap: 4px;
+    padding: 18px 22px 16px;
+}
+
+.echange-tete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    margin: 0 0 calc(1rem + 6px);
+}
+
+.echange-tete b {
+    color: var(--encre);
+    font-weight: 500;
+}
+
+.echange-tete time {
+    color: var(--encre-3);
+    font-size: 14px;
+}
+
+/* Suppression du dossier : zone à part, action teintée de danger */
+
+.stApp .st-key-fiche-suppression {
+    gap: 10px;
+    margin-top: 14px;
+    padding: 18px 20px 20px;
+    border-radius: var(--rayon-m);
+    background: var(--surface);
+    box-shadow: var(--ombre-1);
+}
+
+.stApp .st-key-fiche-suppression .fiche-sous-titre { margin-top: 0; }
+
+.stApp .st-key-fiche-suppression [data-testid="stBaseButton-secondary"] {
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
+    color: var(--danger);
+}
+
+.stApp .st-key-fiche-suppression [data-testid="stBaseButton-secondary"]:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--danger) 20%, transparent);
+    color: var(--danger);
+}
+
+/* Mobile */
+
+@media (max-width: 767px) {
+    .stApp [class*="st-key-carte-fiche"] { padding: 20px 16px; }
+
+    .stApp [class*="st-key-carte-echange-"] { padding: 16px; }
+
+    .stApp .st-key-carte-fiche [role="radiogroup"]:has(> [data-variant="segmented_control"]) {
+        flex-wrap: wrap;
+        border-radius: var(--rayon-l);
+    }
+
+    .stApp .st-key-carte-fiche [data-testid="stElementContainer"]:has([data-testid="stFormSubmitButton"]),
+    .stApp .st-key-carte-fiche [data-testid="stElementContainer"]:has([data-testid="stFormSubmitButton"]) > div,
+    .stApp .st-key-fiche-suppression [data-testid="stElementContainer"]:has(button),
+    .stApp .st-key-fiche-suppression [data-testid="stElementContainer"]:has(button) > div,
+    .stApp .st-key-carte-fiche [data-testid="stFormSubmitButton"],
+    .stApp .st-key-carte-fiche [data-testid="stFormSubmitButton"] button,
+    .stApp .st-key-fiche-suppression [data-testid="stButton"],
+    .stApp .st-key-fiche-suppression [data-testid="stBaseButton-secondary"] { width: 100%; }
+}

@@ -21,6 +21,16 @@ JOURS_PAIEMENT = 7
 
 JOURS_CONFIRMATION = 7
 
+JOURS_SEMAINE = 7
+
+DEBUT_FRISE = 7
+
+FIN_FRISE = 24
+
+MINUTES_REGROUPEMENT = 60
+
+ETATS_RDV = {"passe": ("passé", "passés"), "en_cours": ("en cours", "en cours"), "a_venir": ("à venir", "à venir")}
+
 
 def champs_a_definir(fiche: dict) -> list[str]:
     return [libelle.lower() for cle, libelle in CHAMPS_ESSENTIELS.items() if not renseigne(fiche.get(cle))]
@@ -59,17 +69,6 @@ def reservations(carnet: "Carnet", fiche: dict, origine: dict) -> list[dict]:
         {"prestataire_id": prestataire["id"], "nom": prestataire["nom"], "date": fiche.get("date"), **origine}
         for prestataire in carnet.prestataires if prestataire["statut"] == "Réservé"
     ]
-
-
-def doubles_reservations(racine: Path = RACINE) -> list[dict]:
-    annuaire = Annuaire(emplacement_annuaire(racine))
-    toutes = []
-
-    for dossier in lister(racine):
-        carnet = Carnet(annuaire, emplacement(dossier["id"], NOM_SELECTION, racine))
-        toutes += reservations(carnet, dossier, {"dossier_id": dossier["id"], "dossier": libelle_dossier(dossier)})
-
-    return reservations_en_double(toutes)
 
 
 def clients_par_prestataire(racine: Path = RACINE) -> dict[str, list[dict]]:
@@ -134,7 +133,9 @@ def synthese(racine: Path = RACINE, maintenant: datetime | None = None) -> dict:
         element for element in resultat["a_faire"]
         if any(element[cle] for cle in ("a_valider", "a_envoyer", "relances", "a_preparer", "confirmations", "a_definir"))
     ]
-    resultat["doubles_reservations"] = reservations_en_double(toutes_reservations)
+    resultat["doubles_reservations"] = [
+        {**double, "dossier_id": double["dossier_ids"][0]} for double in reservations_en_double(toutes_reservations)
+    ]
     resultat["a_surveiller"].sort(key=lambda element: element["jours"])
 
     resultat["rdvs_du_jour"] = [
@@ -148,3 +149,82 @@ def synthese(racine: Path = RACINE, maintenant: datetime | None = None) -> dict:
     ]
 
     return resultat
+
+
+def etat_rdv(rdv: dict, maintenant: datetime) -> str:
+    debut, fin = bornes(rdv)
+
+    if fin <= maintenant:
+        return "passe"
+
+    return "en_cours" if debut <= maintenant else "a_venir"
+
+
+def resume_journee(rdvs: list[dict], maintenant: datetime) -> str:
+    if not rdvs:
+        return ""
+
+    etats = [etat_rdv(rdv, maintenant) for rdv in rdvs]
+    nombre = f"{len(rdvs)} rendez-vous"
+
+    if len(set(etats)) == 1:
+        singulier, forme_plurielle = ETATS_RDV[etats[0]]
+        return f"{nombre}, {singulier}" if len(etats) == 1 else f"{nombre}, tous {forme_plurielle}"
+
+    details = [
+        f"{etats.count(etat)} {singulier if etats.count(etat) == 1 else forme_plurielle}"
+        for etat, (singulier, forme_plurielle) in ETATS_RDV.items() if etat in etats
+    ]
+    return f"{nombre} : {', '.join(details)}"
+
+
+def rdvs_de_la_semaine(rdvs: list[dict], maintenant: datetime) -> list[dict]:
+    limite = maintenant + timedelta(days=JOURS_SEMAINE)
+    return [rdv for rdv in rdvs if maintenant <= bornes(rdv)[1] and bornes(rdv)[0] <= limite]
+
+
+def heure_lisible(moment: datetime, courte: bool = False) -> str:
+    return f"{moment.hour}\u00a0h" if courte and not moment.minute else f"{moment.hour}\u00a0h\u00a0{moment.minute:02d}"
+
+
+def en_heures(moment: datetime) -> float:
+    return moment.hour + moment.minute / 60
+
+
+def position(moment: datetime, debut: int) -> float:
+    heures = min(max(en_heures(moment), debut), FIN_FRISE)
+    return round(100 * (heures - debut) / (FIN_FRISE - debut), 2)
+
+
+def regrouper(debuts: list[datetime]) -> list[list[datetime]]:
+    groupes: list[list[datetime]] = []
+
+    for debut in sorted(debuts):
+        if groupes and debut - groupes[-1][0] < timedelta(minutes=MINUTES_REGROUPEMENT):
+            groupes[-1].append(debut)
+        else:
+            groupes.append([debut])
+
+    return groupes
+
+
+def frise_du_jour(rdvs: list[dict], maintenant: datetime, lever: datetime | None = None, coucher: datetime | None = None) -> dict:
+    debuts = [bornes(rdv)[0] for rdv in rdvs]
+    debut = min([DEBUT_FRISE, *(moment.hour for moment in debuts)])
+    reperes = [
+        {"x": position(moment, debut), "texte": f"{libelle} {heure_lisible(moment)}"}
+        for libelle, moment in (("lever", lever), ("coucher", coucher)) if moment
+    ]
+    groupes = [
+        {"x": round(sum(position(moment, debut) for moment in groupe) / len(groupe), 2),
+         "texte": " · ".join(heure_lisible(moment, courte=True) for moment in groupe)}
+        for groupe in regrouper(debuts)
+    ]
+
+    return {
+        "debut": debut,
+        "reperes": reperes,
+        "rdvs": [position(moment, debut) for moment in sorted(debuts)],
+        "groupes": groupes,
+        "maintenant": {"x": position(maintenant, debut), "texte": heure_lisible(maintenant)}
+    }

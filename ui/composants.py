@@ -26,20 +26,21 @@ def afficher_boutons_contact(telephone, email, lien="", message="", sujet=""):
     liens = []
 
     if telephone:
-        liens.append((":material/chat: WhatsApp", lien_whatsapp(telephone, message)))
+        liens.append((":material/chat:", "WhatsApp", lien_whatsapp(telephone, message)))
 
         if not message:
-            liens.append((":material/call: Appeler", f"tel:{telephone}"))
+            liens.append((":material/call:", "Appeler", f"tel:{telephone}"))
 
     if email:
-        liens.append((":material/mail: Email", lien_email(email, sujet, message)))
+        liens.append((":material/mail:", "Email", lien_email(email, sujet, message)))
 
     if lien:
-        liens.append((":material/link: Site / Instagram", lien))
+        liens.append((":material/link:", "Site / Instagram", lien))
 
     if liens:
-        for colonne, (texte, url) in zip(st.columns(len(liens)), liens, strict=True):
-            colonne.link_button(texte, url, width="stretch")
+        with st.container(horizontal=True, gap="small"):
+            for icone, texte, url in liens:
+                st.link_button(texte, url, icon=icone)
 
 
 def editer_tableau(cle, lignes, colonnes, config, nettoyer_lignes, enregistrer, num_rows="dynamic"):

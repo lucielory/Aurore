@@ -1,0 +1,1002 @@
+/* Composants HTML partagés (ui/design.py, ui/habillage.py) */
+
+/* Dégradés de dorure, définis une fois pour tous les SVG */
+
+[data-testid="stElementContainer"]:has(.aurore-degrades) {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+.aurore-degrades .arret-1 { stop-color: var(--dorure-1); }
+
+.aurore-degrades .arret-2 { stop-color: var(--dorure-2); }
+
+.aurore-degrades .arret-3 { stop-color: var(--dorure-3); }
+
+.aurore-degrades .arret-4 { stop-color: var(--dorure-4); }
+
+:root[data-theme="light"] .dorure-texte { background-image: linear-gradient(118deg, var(--dorure-1) 0%, var(--dorure-1) 18%, var(--dorure-2) 100%); }
+
+:root:not([data-theme="light"]) .dorure-texte { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--dorure-1) 35%, transparent)); }
+
+/* Le contenu Markdown de nos composants n'ajoute aucune marge */
+
+.stApp :is(
+    .logo-sous-titre,
+    .grand-titre p,
+    .grand-titre h1,
+    .carte-alerte p,
+    .titre-carte,
+    .bandeau,
+    .texte-ligne p,
+    .etat-vide p,
+    .entete-dossier h1,
+    .entete-dossier p,
+    .profil,
+    .vide,
+    .avertissement
+) { margin: 0; }
+
+/* Streamlit retire 1rem sous chaque bloc Markdown pour compenser la marge de ses paragraphes ;
+   nos composants n'en ont pas : sans ce correctif, le dernier texte d'une carte rognerait sa marge basse */
+
+.stApp :is(
+    [class*="st-key-carte-"],
+    [class*="st-key-alerte-"],
+    [class*="st-key-carton-"]
+) > [data-testid="stElementContainer"]:last-child [data-testid="stMarkdownContainer"],
+.stApp [class*="st-key-bandeau-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0; }
+
+.symbole {
+    font-family: "Material Symbols Rounded";
+    font-size: 20px;
+    font-weight: 300;
+    line-height: 1;
+    font-feature-settings: "liga";
+    white-space: nowrap;
+}
+
+/* Logo : soleil levant et mot « aurore » en dorure */
+
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.soleil-levant {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    fill: none;
+    stroke: url(#dorure-trait);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+}
+
+.logo-nom {
+    font-family: var(--police-titre);
+    font-size: 30px;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: 0.01em;
+}
+
+.logo-sous-titre {
+    color: var(--encre-2);
+    font-size: 15px;
+}
+
+/* Monogramme : anneau et brins tracés à la plume, initiales dorées */
+
+.monogramme {
+    overflow: visible;
+    width: 54px;
+    height: 54px;
+}
+
+.monogramme .anneau,
+.monogramme .brin {
+    fill: none;
+    stroke: url(#dorure-trait);
+    stroke-width: 1.1;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: tracer 1.6s var(--sortie) forwards;
+}
+
+.monogramme .anneau.interieur {
+    stroke-width: 0.6;
+    opacity: 0.7;
+    animation-delay: 0.2s;
+}
+
+.monogramme .brin { animation-delay: 1s; }
+
+.monogramme text {
+    fill: url(#dorure-plein);
+    stroke: url(#dorure-trait);
+    stroke-width: 0.9;
+    font-family: var(--police-titre);
+    font-weight: 300;
+}
+
+/* Grand titre de page */
+
+.grand-titre { padding: 8px 0 22px; }
+
+.grand-titre .sur-titre {
+    margin-bottom: 14px;
+    color: var(--encre-2);
+    font-size: 14.5px;
+}
+
+.stApp .grand-titre h1 {
+    padding: 0;
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: clamp(40px, 5.4vw, 76px);
+    font-weight: 200;
+    line-height: 1;
+    letter-spacing: -0.025em;
+}
+
+:root[data-theme="light"] .stApp .grand-titre h1 { font-weight: 300; }
+
+.grand-titre .intro {
+    max-width: 58ch;
+    margin-top: 18px;
+    color: var(--encre-2);
+    font-size: 17px;
+}
+
+/* Titre de section : trait de plume doré qui se trace sous le mot */
+
+.titre-section {
+    position: relative;
+    display: inline-block;
+    margin: 6px 0 4px;
+    padding-bottom: 10px;
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: clamp(24px, 2.4vw, 32px);
+    font-weight: 400;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+}
+
+.plume {
+    position: absolute;
+    left: -2px;
+    bottom: 0;
+    width: calc(100% + 18px);
+    height: 10px;
+    overflow: visible;
+}
+
+.plume path {
+    fill: none;
+    stroke: url(#dorure-trait);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: tracer 1.1s var(--sortie) 0.4s forwards;
+}
+
+/* Tag d'état : icône et mot colorés */
+
+.tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.tag .symbole { font-size: 16px; }
+
+.tag.danger { color: var(--danger); }
+
+.tag.attention { color: var(--attention); }
+
+.tag.ok { color: var(--ok); }
+
+.tag.info { color: var(--info); }
+
+/* Badge : pastille de compte à rebours ou de statut */
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: var(--selection);
+    color: var(--encre);
+    font-size: 14px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.badge.ok { color: var(--ok); }
+
+.badge.danger { color: var(--danger); }
+
+.badge.attention { color: var(--attention); }
+
+.badge.neutre { color: var(--encre-2); }
+
+/* Cartes : surface et ombre, jamais de bordure */
+
+[class*="st-key-carte-"],
+[class*="st-key-alerte-"] {
+    padding: 18px 20px 20px;
+    border-radius: var(--rayon-l);
+    background: var(--surface);
+    box-shadow: var(--ombre-1);
+}
+
+.carte-alerte {
+    display: grid;
+    gap: 6px;
+}
+
+/* Titre d'une carte : paragraphe à rôle de titre (Streamlit retire la classe d'un h3 Markdown) */
+
+.stApp .titre-carte {
+    padding: 0;
+    color: var(--encre);
+    font-family: var(--police-texte);
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: 0;
+}
+
+.carte-alerte .montant {
+    margin: 2px 0;
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: 36px;
+    font-weight: 500;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+}
+
+.carte-alerte .details {
+    color: var(--encre-3);
+    font-size: 14px;
+}
+
+/* Carton de faire-part : coins échancrés ; l'ombre portée vit sur l'enveloppe, que le masque ne coupe pas */
+
+[class*="st-key-enveloppe-"] { filter: var(--ombre-carton-1); }
+
+[class*="st-key-carton-"] {
+    --encoche: 12px;
+    gap: 12px;
+    padding: 20px 22px;
+    border-radius: var(--rayon-xs);
+    background: var(--surface);
+    mask:
+        radial-gradient(circle var(--encoche) at 0 0, transparent 98%, currentColor) 0 0 / 51% 51% no-repeat,
+        radial-gradient(circle var(--encoche) at 100% 0, transparent 98%, currentColor) 100% 0 / 51% 51% no-repeat,
+        radial-gradient(circle var(--encoche) at 0 100%, transparent 98%, currentColor) 0 100% / 51% 51% no-repeat,
+        radial-gradient(circle var(--encoche) at 100% 100%, transparent 98%, currentColor) 100% 100% / 51% 51% no-repeat;
+}
+
+/* Bandeau : une ligne d'information, son icône colorée et son action */
+
+[class*="st-key-bandeau-"] {
+    gap: 12px;
+    padding: 8px 8px 8px 14px;
+    border-radius: var(--rayon-m);
+    background: var(--surface);
+    box-shadow: var(--ombre-1);
+    flex-wrap: nowrap;
+}
+
+[class*="st-key-bandeau-"] > [data-testid="stElementContainer"]:first-child { flex: 1; }
+
+.bandeau {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 4px 0;
+    color: var(--encre);
+    font-size: 14.5px;
+    line-height: 1.55;
+}
+
+.bandeau b { font-weight: 500; }
+
+.bandeau .symbole {
+    margin-top: 2px;
+    font-size: 18px;
+}
+
+.bandeau.danger .symbole { color: var(--danger); }
+
+.bandeau.attention .symbole { color: var(--attention); }
+
+.bandeau.ok .symbole { color: var(--ok); }
+
+.bandeau.info .symbole { color: var(--info); }
+
+/* Indicateurs : libellé et chiffre */
+
+.indicateurs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 40px;
+    margin: 0 0 8px;
+}
+
+.indicateur dt {
+    color: var(--encre-2);
+    font-size: 14px;
+}
+
+.indicateur dd {
+    margin: 4px 0 0;
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: 34px;
+    font-weight: 400;
+    line-height: 1.05;
+}
+
+.indicateur.texte dd { font-size: 26px; }
+
+.indicateur.nul dd { color: var(--encre-3); }
+
+.indicateur.alerte dd { color: var(--danger); }
+
+/* Bloc de chiffres (budget, invités) : posé sur le ciel la nuit, carton d'encre le jour */
+
+.bloc-chiffres {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: end;
+    gap: 8px 56px;
+    color: var(--encre);
+}
+
+.stApp .bloc-chiffres :is(p, dl, dd) { margin: 0; }
+
+.bloc-chiffres .principal {
+    display: grid;
+    gap: 6px;
+}
+
+.bloc-chiffres .libelle {
+    color: var(--encre-2);
+    font-size: 15px;
+}
+
+.bloc-chiffres .principal b {
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: clamp(52px, 5.4vw, 76px);
+    font-weight: 500;
+    line-height: 0.92;
+    letter-spacing: -0.035em;
+    white-space: nowrap;
+}
+
+.bloc-chiffres :is(.detail, dt) {
+    color: var(--encre-3);
+    font-size: 14px;
+}
+
+.stApp .bloc-chiffres .figures {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 44px;
+    margin-bottom: 12px;
+}
+
+.stApp .bloc-chiffres dd {
+    margin-top: 2px;
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: 28px;
+    font-weight: 500;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.bloc-chiffres .legendes {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 4px 18px;
+    color: var(--encre-3);
+    font-size: 14px;
+}
+
+.bloc-chiffres .legendes span:last-child { margin-left: auto; }
+
+:root[data-theme="light"] .bloc-chiffres {
+    --encre: var(--carton-encre);
+    --encre-2: var(--carton-encre-2);
+    --encre-3: var(--carton-encre-3);
+    --filet: color-mix(in srgb, var(--carton-encre) 14%, transparent);
+    --dorure-1: var(--lueur-1);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding: 28px 30px;
+    border-radius: var(--rayon-l);
+    background:
+        linear-gradient(90deg, var(--lueur-1), var(--lueur-2)) no-repeat left 30px top 0 / calc(100% - 60px) 1.5px,
+        var(--carton);
+    box-shadow: var(--ombre-2);
+}
+
+:root[data-theme="light"] .bloc-chiffres::after {
+    content: "";
+    position: absolute;
+    inset: -8% -12%;
+    z-index: -1;
+    filter: blur(12px);
+    mask: radial-gradient(40% 70% at 98% 0%, currentColor 40%, transparent 100%);
+    pointer-events: none;
+}
+
+/* Ligne de liste : heure, texte, état, action */
+
+[class*="st-key-ligne-"] {
+    gap: 16px;
+    padding: 14px 0;
+    box-shadow: inset 0 -1px var(--filet);
+    flex-wrap: nowrap;
+}
+
+[class*="st-key-ligne-"] > [data-testid="stElementContainer"]:first-child {
+    flex: 1;
+    min-width: 0;
+}
+
+.texte-ligne {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+}
+
+.texte-ligne > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.texte-ligne .heure {
+    flex: none;
+    min-width: 64px;
+    white-space: nowrap;
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: 22px;
+    font-weight: 500;
+}
+
+.texte-ligne .titre {
+    color: var(--encre);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+.texte-ligne .detail {
+    color: var(--encre-3);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.vignette {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--puits);
+    color: var(--encre-2);
+}
+
+.monogramme.vignette { background: transparent; }
+
+/* Profil du menu */
+
+.profil {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px;
+}
+
+.profil .avatar {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--puits);
+    box-shadow: inset 0 0 0 1px var(--filet);
+    color: var(--encre);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.profil .nom,
+.profil .role {
+    display: block;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.profil .nom {
+    color: var(--encre);
+    font-weight: 500;
+}
+
+.profil .role { color: var(--encre-3); }
+
+/* États vides */
+
+.vide {
+    color: var(--encre-3);
+    font-size: 14.5px;
+}
+
+.etat-vide {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    padding: 12px 0;
+    text-align: center;
+}
+
+.etat-vide .enveloppe {
+    width: 120px;
+    height: 80px;
+    margin-bottom: 6px;
+}
+
+.etat-vide .enveloppe rect {
+    fill: var(--puits);
+    stroke: var(--filet-2);
+}
+
+.etat-vide .enveloppe path {
+    fill: none;
+    stroke: url(#dorure-trait);
+    stroke-width: 1.4;
+}
+
+.etat-vide .titre {
+    color: var(--encre);
+    font-size: 17px;
+    font-weight: 500;
+}
+
+.etat-vide .detail {
+    max-width: 42ch;
+    color: var(--encre-3);
+    font-size: 14px;
+}
+
+/* En-tête du dossier : monogramme, nom, détails, compte à rebours */
+
+.entete-dossier {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 8px 0 12px;
+}
+
+.stApp .entete-dossier h1 {
+    padding: 0;
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: 34px;
+    font-weight: 300;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+}
+
+:root[data-theme="light"] .stApp .entete-dossier h1 { font-weight: 400; }
+
+.entete-dossier .details {
+    margin-top: 2px;
+    color: var(--encre-2);
+    font-size: 14.5px;
+}
+
+.rebours {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0;
+}
+
+.rebours b {
+    font-family: var(--police-titre);
+    font-size: 32px;
+    font-weight: 500;
+    line-height: 0.9;
+    letter-spacing: -0.03em;
+}
+
+.rebours .legende {
+    color: var(--encre-2);
+    font-size: 14px;
+}
+
+/* Frise du déroulé (planning et espace prestataire) */
+
+.stApp .frise {
+    position: relative;
+    display: block;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.frise::before {
+    content: "";
+    position: absolute;
+    top: 14px;
+    bottom: 14px;
+    left: 87px;
+    width: 1.5px;
+    border-radius: 2px;
+    background: var(--filet-2);
+}
+
+.stApp .frise li {
+    display: grid;
+    grid-template-columns: 70px 36px minmax(0, 1fr);
+    align-items: start;
+    margin: 0;
+    padding: 12px 0;
+}
+
+.stApp .frise p { margin: 0; }
+
+.frise .heure {
+    color: var(--encre-2);
+    white-space: nowrap;
+    font-family: var(--police-titre);
+    font-size: 19px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+:root[data-theme="light"] .frise .heure { font-weight: 400; }
+
+.frise .noeud {
+    position: relative;
+    justify-self: center;
+    box-sizing: border-box;
+    width: 11px;
+    height: 11px;
+    margin-top: 8px;
+    border: 1px solid var(--encre-3);
+    border-radius: 50%;
+    background: var(--fond);
+}
+
+.frise .faite .noeud { background: var(--encre-3); }
+
+.frise .corps {
+    position: relative;
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.frise .moment {
+    color: var(--encre);
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.frise .faite .moment { color: var(--encre-2); }
+
+.stApp .frise :is(.infos, .details) {
+    color: var(--encre-3);
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+.stApp .frise .details { color: var(--encre-2); }
+
+.stApp .frise .note {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    color: var(--encre-2);
+    font-size: 14px;
+}
+
+.frise :is(.note, .repere) .symbole {
+    color: var(--dorure-3);
+    font-size: 16px;
+}
+
+.frise .en-cours .heure { color: var(--encre); }
+
+.frise .en-cours .noeud {
+    width: 17px;
+    height: 17px;
+    margin-top: 5px;
+    border: 0;
+    background: linear-gradient(135deg, var(--dorure-3), var(--dorure-2));
+}
+
+.frise .en-cours .corps {
+    padding: 16px 18px;
+    border-radius: var(--rayon-m);
+    background: var(--surface);
+    box-shadow: var(--ombre-1);
+}
+
+.frise .en-cours .moment { padding-right: 120px; }
+
+.frise .reste {
+    position: absolute;
+    top: 17px;
+    right: 18px;
+    color: var(--dorure-2);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.frise .concerne .heure { color: var(--dorure-1); }
+
+.frise .concerne .noeud {
+    border-color: var(--dorure-1);
+    background: var(--dorure-1);
+}
+
+.frise .repere .heure { font-size: 16px; }
+
+.frise .repere .noeud {
+    width: 7px;
+    height: 7px;
+    margin-top: 9px;
+    border: 0;
+    background: var(--dorure-3);
+}
+
+.stApp .frise .repere p {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--encre-2);
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+/* Étapes déjà faites, repliées le jour J */
+
+.pli-frise summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 46px;
+    color: var(--encre-2);
+    font-size: 15px;
+    font-weight: 500;
+    list-style: none;
+    box-shadow: inset 0 -1px var(--filet);
+    cursor: pointer;
+}
+
+.pli-frise summary::-webkit-details-marker { display: none; }
+
+.pli-frise summary:focus-visible {
+    border-radius: var(--rayon-s);
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.pli-frise summary .symbole {
+    color: var(--encre-3);
+    font-size: 18px;
+    transition: transform 0.2s var(--sortie);
+}
+
+.pli-frise[open] summary .symbole { transform: rotate(180deg); }
+
+/* Raccourcis AURORE : puces avec icône */
+
+.st-key-raccourcis {
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.stApp .st-key-raccourcis button {
+    min-height: 40px;
+    padding: 0 14px;
+    background: var(--selection);
+    color: var(--encre-2);
+    font-size: 14px;
+    font-weight: 400;
+}
+
+.stApp .st-key-raccourcis button:hover { color: var(--encre); }
+
+.st-key-raccourcis button [data-testid="stIconMaterial"] { font-size: 16px; }
+
+/* Tableaux HTML en lecture seule : filets horizontaux, nombres à droite */
+
+.stApp table.tableau {
+    width: 100%;
+    border: 0;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 14.5px;
+}
+
+.stApp .tableau tr {
+    border: 0;
+    background: transparent;
+}
+
+.stApp .tableau :is(th, td) {
+    padding: 12px 12px 12px 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+}
+
+.stApp .tableau th {
+    padding-top: 0;
+    color: var(--encre-2);
+    font-size: 14px;
+    font-weight: 500;
+    box-shadow: inset 0 -1px var(--filet-2);
+}
+
+.stApp .tableau td {
+    color: var(--encre);
+    box-shadow: inset 0 -1px var(--filet);
+}
+
+.stApp .tableau .nombre { text-align: right; }
+
+/* Têtes de section (titre et actions) et rangées d'actions */
+
+.stApp [class*="st-key-tete-"] {
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    margin-top: 8px;
+}
+
+.stApp [class*="st-key-tete-"] > [data-testid="stElementContainer"] { width: auto; }
+
+.stApp [class*="st-key-actions-"] {
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+/* Mention sous la discussion */
+
+.avertissement {
+    margin: 0;
+    color: var(--encre-3);
+    font-size: 14px;
+}
+
+/* Tuiles de choix du type d'événement */
+
+[class*="st-key-tuiles"] { gap: 14px; }
+
+.stApp [class*="st-key-tuiles"] button {
+    justify-content: flex-start;
+    min-height: 120px;
+    padding: 18px 20px;
+    border-radius: var(--rayon-l);
+    background: var(--surface);
+    box-shadow: var(--ombre-1);
+    text-align: left;
+}
+
+.stApp [class*="st-key-tuiles"] button:hover {
+    background: var(--surface);
+    box-shadow: var(--ombre-2);
+}
+
+[class*="st-key-tuiles"] button [data-has-shortcut] {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.stApp [class*="st-key-tuiles"] button p {
+    color: var(--encre-3);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+}
+
+.stApp [class*="st-key-tuiles"] button strong {
+    color: var(--encre);
+    font-size: 17px;
+    font-weight: 500;
+}
+
+.stApp [class*="st-key-tuiles"] button [data-testid="stIconMaterial"] {
+    font-size: 26px;
+    color: var(--dorure-1);
+}
+
+@media (max-width: 767px) {
+    .entete-dossier { grid-template-columns: auto 1fr; }
+
+    .entete-dossier .rebours { grid-column: 1 / -1; }
+
+    .stApp .entete-dossier h1 { font-size: 30px; }
+
+    [class*="st-key-bandeau-"] {
+        flex-wrap: wrap;
+        padding: 12px 14px;
+    }
+
+    [class*="st-key-bandeau-"] > [data-testid="stElementContainer"]:first-child { flex-basis: 100%; }
+
+    [class*="st-key-ligne-"] { flex-wrap: wrap; }
+
+    .bloc-chiffres { grid-template-columns: minmax(0, 1fr); }
+
+    .bloc-chiffres .principal b { font-size: 52px; }
+
+    .stApp .bloc-chiffres .figures { gap: 12px 24px; }
+
+    .stApp .bloc-chiffres dd { font-size: 22px; }
+
+    :root[data-theme="light"] .bloc-chiffres { padding: 22px 18px; }
+
+    .stApp [class*="st-key-actions-"] {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .stApp [class*="st-key-actions-"] > *,
+    .stApp [class*="st-key-actions-"] button { width: 100%; }
+
+    .frise::before { left: 77px; }
+
+    .stApp .frise li { grid-template-columns: 66px 24px minmax(0, 1fr); }
+
+    .frise .heure { font-size: 16px; }
+
+    .frise .reste { position: static; }
+
+    .frise .en-cours .moment { padding-right: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .monogramme .anneau,
+    .monogramme .brin,
+    .plume path {
+        animation: none;
+        stroke-dashoffset: 0;
+    }
+
+    .pli-frise summary .symbole { transition: none; }
+}
