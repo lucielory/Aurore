@@ -321,3 +321,39 @@ def test_consensus_sans_lecture():
     consensus = ConsensusLectures([None, "texte"])
 
     assert consensus.lecture() == {} and consensus.accord() == 0
+
+
+def test_lectures_concordantes_pas_besoin_d_une_troisieme():
+    assert ConsensusLectures([
+        lecture_de(10, {"mur": "bas"}), lecture_de(11, {"mur": "bas"})
+    ]).concordantes()
+
+
+@pytest.mark.parametrize("lectures", [
+    [lecture_de(10, {"mur": "bas"})],
+    [lecture_de(6, {"mur": "bas"}), lecture_de(12, {"mur": "bas"})],
+    [lecture_de(10, {"mur": "bas"}), lecture_de(10, {"mur": "gauche"})],
+    [lecture_de(10, {"mur": "bas"}), lecture_de(10)]
+])
+def test_lectures_en_desaccord(lectures):
+    assert not ConsensusLectures(lectures).concordantes()
+
+
+def test_entree_vue_sur_deux_murs_differents_ignoree():
+    lecture = ConsensusLectures([
+        lecture_de(4, {"mur": "gauche"}), lecture_de(4, {"mur": "bas"}), lecture_de(4)
+    ]).lecture()
+
+    assert PlanDepuisPhoto(lecture).entree()["lue"] is False
+
+
+def test_redresser_avec_une_table_d_honneur():
+    lecture = {
+        "largeur_m": 20, "profondeur_m": 20, "table_honneur": {"places": 6, "x": 0.5, "y": 0.05},
+        "tables": [{"forme": "Ronde", "places": 8, "x": x, "y": y} for x, y in PENCHEES]
+    }
+    plan = PlanDepuisPhoto(lecture)
+    positions = plan.salle({**plan.proposition(), "aligner": True})["positions"]
+
+    assert positions["Table d'honneur"] == [400.0, 40.0]
+    assert len(positions) == 11

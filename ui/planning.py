@@ -281,11 +281,20 @@ class VuePlanning(Vue):
 
 
     def lire_photo_salle(self, contenu):
-        with st.spinner("AURORE lit la photo de la salle, trois fois pour plus de fiabilité…"):
+        agent = self.ctx.agent
+
+        with st.spinner("AURORE lit la photo de la salle, deux fois pour comparer…"):
             try:
-                consensus = ConsensusLectures(self.ctx.agent.lire_plan_salle_plusieurs_fois(contenu, ELEMENTS_SALLE, FORMES_TABLE))
+                lectures = agent.lire_plan_salle_plusieurs_fois(contenu, ELEMENTS_SALLE, FORMES_TABLE)
             except OSError:
-                consensus = ConsensusLectures([])
+                lectures = []
+
+        # Deux lectures en désaccord : une troisième départage (Groq limite les images par minute)
+        if lectures and not ConsensusLectures(lectures).concordantes():
+            with st.spinner("Les deux lectures diffèrent : AURORE relit la photo pour trancher…"):
+                lectures += agent.lire_plan_salle_plusieurs_fois(contenu, ELEMENTS_SALLE, FORMES_TABLE, essais=1)
+
+        consensus = ConsensusLectures(lectures)
 
         lecture = consensus.lecture()
 

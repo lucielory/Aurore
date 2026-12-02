@@ -378,7 +378,7 @@ class PlanDepuisPhoto:
             position = self.position_lue(entree)
 
             # Les tables ordinaires situées, dans le même ordre que points_tables
-            if redressees and position and nom.startswith("Table "):
+            if redressees and position and nom.startswith("Table ") and nom != TABLE_HONNEUR:
                 position = next(redressees)
 
             if nom in noms and position is not None:
@@ -483,6 +483,22 @@ class ConsensusLectures:
 
         return nombres.count(self.majoritaire(nombres)) / len(nombres)
 
+    def concordantes(self) -> bool:
+        """Deux lectures au moins, d'accord sur les tables et l'entrée :
+        inutile d'en demander une de plus."""
+        if len(self.lectures) < 2:
+            return False
+
+        nombres = [self.nombre_de_tables(lecture) for lecture in self.lectures]
+        tolerance = max(1, round(0.1 * median(nombres)))
+        murs = {
+            PlanDepuisPhoto(lecture).entree()["mur"]
+            if PlanDepuisPhoto(lecture).entree()["lue"] else None
+            for lecture in self.lectures
+        }
+
+        return max(nombres) - min(nombres) <= tolerance and len(murs) == 1
+
     def entree(self) -> dict | None:
         lues = [
             (PlanDepuisPhoto.mur(lecture["entree"].get("mur")), lecture["entree"])
@@ -490,11 +506,11 @@ class ConsensusLectures:
             if isinstance(lecture.get("entree"), dict)
         ]
         murs = [mur for mur, _ in lues if mur]
-
-        if len(murs) * 2 <= len(self.lectures):
-            return None
-
         mur = self.majoritaire(murs)
+
+        # Une entrée vue sur un mur différent à chaque lecture n'est pas fiable
+        if murs.count(mur) * 2 <= len(self.lectures):
+            return None
         positions = [
             position for autre, entree in lues
             if autre == mur

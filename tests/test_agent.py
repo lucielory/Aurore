@@ -152,7 +152,7 @@ def test_lire_le_plan_trois_fois_malgre_une_panne(agent, monkeypatch):
 
     monkeypatch.setattr(agent, "lire_plan_salle", lire)
 
-    assert sorted(agent.lire_plan_salle_plusieurs_fois(b"", [], []), key=lambda lecture: len(lecture["tables"])) == [{"tables": []}, {"tables": [{}]}]
+    assert sorted(agent.lire_plan_salle_plusieurs_fois(b"", [], [], essais=3), key=lambda lecture: len(lecture["tables"])) == [{"tables": []}, {"tables": [{}]}]
 
 
 def test_lire_le_plan_toutes_les_lectures_en_panne(agent, monkeypatch):
