@@ -9,6 +9,7 @@ from config.profils import ORGANISATEUR
 from donnees.dossiers import libelle_dossier
 from donnees.stockage import premier
 from metier.accueil import heure_lisible
+from metier.achats_salle import POSTE_BUDGET, ListeAchats
 from metier.agenda import AUTRE_TYPE, TYPES_RDV, bornes, type_rdv
 from metier.description_salle import DescriptionSalle
 from metier.direct import avancement, du_soir, en_cours, etapes_du_jour, minutes_restantes, rail, suivante
@@ -32,7 +33,7 @@ from metier.rgpd import recap_anonyme, recap_sans_sante, recoit_donnees_sante, s
 from metier.salle import EMPLACEMENTS, MARGE, UNITES_PAR_METRE, chevauchements, couleurs_salle, disposer, tables_necessaires
 from metier.salle import emplacement as emplacement_dans_la_salle
 from metier.soleil import heures_du_soleil
-from textes import CHOIX_TYPE_RDV, date_longue, message_erreur, pluriel
+from textes import CHOIX_TYPE_RDV, date_longue, message_erreur, montant, pluriel
 from ui import composants, design
 from ui.commun import AUCUN, CONFIG_COLONNES_DEROULE, DELAI_BRIEFING_AUTOMATIQUE, FORMAT_DATE, SECTIONS_ACTIVES, lire_date, ouvrir_onglet
 from ui.contexte import Vue
@@ -753,6 +754,30 @@ class VuePlanning(Vue):
             self.afficher_formulaire_entree(disposition["entree"])
 
 
+    def afficher_liste_achats(self, achats):
+        fiches = achats.fiches()
+
+        with st.expander(f"Louer ou acheter le mobilier — environ {montant(achats.total())}", icon=":material/shopping_cart:"):
+            st.caption("Cliquez sur une chaise, une table ou un élément dans la 3D pour voir sa fiche. Prix indicatifs de location pour une journée.")
+            st.dataframe(
+                [
+                    {
+                        "Article": fiche["nom"], "Quantité": fiche["quantite"], "Prix unitaire": montant(fiche["prix"]),
+                        "Total": montant(fiche["total"]), "Produit": fiche["lien"]
+                    }
+                    for fiche in fiches.values()
+                ],
+                column_config={"Produit": st.column_config.LinkColumn(display_text="Voir le produit")},
+                hide_index=True, width="stretch"
+            )
+
+            if st.button("Ajouter au budget", icon=":material/add_card:", key="achats_au_budget"):
+                if achats.ajouter_au_budget(self.ctx.budget):
+                    st.success(f"Le poste « {POSTE_BUDGET} » est ajouté au budget.", icon=":material/check_circle:")
+                else:
+                    st.info("Ce poste est déjà dans le budget.", icon=":material/info:")
+
+
     @staticmethod
     def afficher_description(description):
         with st.container(border=True):
@@ -825,16 +850,20 @@ class VuePlanning(Vue):
 
         disposition = self.disposition_salle(jour_j.par_table(self.ctx.liste_invites.invites))
         couleurs = couleurs_salle(jour_j.salle, self.ctx.inspiration.moodboard)
+        achats = ListeAchats(disposition) if features.PLAN_ACHETABLE else None
         self.afficher_controle_salle(disposition)
 
         with st.container(key="salle-3d"):
             salle_3d(
-                key="salle_3d", data={**disposition, "couleurs": couleurs, "marge": MARGE},
+                key="salle_3d", data={**disposition, "couleurs": couleurs, "marge": MARGE, "achats": achats.fiches() if achats else None},
                 on_deplacement_change=self.deplacer_element
             )
 
         st.caption("Chaise dorée : place occupée d'après le plan de table. Les positions sont aussi celles du Plan de salle.")
         self.afficher_description(DescriptionSalle(disposition).texte())
+
+        if achats:
+            self.afficher_liste_achats(achats)
         self.afficher_couleurs_salle(couleurs)
         self.afficher_emplacements(disposition)
 

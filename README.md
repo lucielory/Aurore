@@ -72,6 +72,7 @@ Dans `config/features.py`. Un module désactivé n'apparaît pas dans l'interfac
 | `MOODBOARD_IMAGES` | `True` | Images libres de droits (Openverse) dans le moodboard et son PDF |
 | `DIGITAL_EVENT_REPRESENTATION` | `True` | Salle en 3D |
 | `SALLE_DEPUIS_PHOTO` | `True` | Plan de salle créé à partir d'une photo, d'un plan ou d'un croquis |
+| `PLAN_ACHETABLE` | `True` | Dans la 3D, un clic sur une chaise, une table ou un élément ouvre sa fiche (prix, quantité, lien vers le produit) |
 | `WHATSAPP_AUTO_SEND` | `False` | Réservé : aucun envoi automatique n'existe et ce flag doit rester à `False` |
 | `VENDOR_RECOMMENDATIONS` | `False` | Recommandations de boutiques et de maquilleurs |
 | `CLIENT_PORTAL` | `True` | Vue Clients (lecture seule) |
@@ -138,6 +139,15 @@ Dans **Planning → Plan de salle** ou **Salle en 3D**, l'onglet « Créer le pl
 - **Les couleurs** des nappes et des détails sont reprises d'une photo en couleur (pas d'un plan en noir et blanc) et restent modifiables.
 - **La description « Depuis l'entrée »**, sous le plan 2D, la 3D et en tête du PDF du plan de table, situe chaque élément comme le verrait un invité : « La table d'honneur est au fond, face à l'entrée. Les 8 tables rondes sont regroupées au centre de la salle, en 2 rangées de 4. Le bar est sur le côté droit… ». Elle est calculée à partir des positions (`metier/description_salle.py`), sans IA : elle suit toujours le plan, même après un déplacement.
 - Un avertissement apparaît si la surface semble trop petite pour le nombre de places (environ 1,3 m² par personne assise).
+
+## Plan de salle achetable
+
+Dans **Planning → Salle en 3D**, chaque objet de la salle se loue ou s'achète.
+
+- **Un clic** sur une chaise, une table, une nappe, un centre de table ou un élément (piste de danse, bar, DJ, arche…) l'entoure en doré et ouvre sa fiche : le prix indicatif de location à la pièce, la quantité qu'il faut pour cette salle, le total, et un bouton **Voir le produit**. Glisser fait toujours tourner la vue ; un clic sans glisser ouvre la fiche.
+- **Les quantités** se comptent sur la disposition : une chaise par place, une nappe par table, un centre de table par table ronde et un tous les 3 m sur une table rectangulaire, une pièce par élément. Elles suivent la salle : ajouter des tables ou des invités change la liste.
+- **La liste d'achats** sous la 3D récapitule tout (article, quantité, prix, total, lien) et donne le total estimé. **Ajouter au budget** crée le poste « Mobilier & décoration de salle » avec ce total.
+- **Le catalogue** (`metier/achats_salle.py`) donne pour chaque article un nom, un prix et une recherche de produit. Le lien ouvre une recherche Google Shopping plutôt qu'une boutique précise : il ne casse pas quand un produit change de page ou de prix.
 
 ## Recherche dans les documents (RAG)
 

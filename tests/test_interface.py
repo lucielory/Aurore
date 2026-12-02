@@ -16,6 +16,8 @@ from donnees.fiche_evenement import FicheEvenement
 from donnees.stockage import charger_donnees
 from llm.agent import AgentConversation
 from metier.acces import LiensAcces
+from metier.achats_salle import POSTE_BUDGET
+from metier.budget import Budget
 from metier.documents import Documents
 from metier.galerie import Galerie
 from metier.inspiration import Inspiration
@@ -358,6 +360,22 @@ def test_choisir_la_salle_puis_placer_le_dj():
     assert not page.exception
     assert "Table d'honneur" in charger_donnees(emplacement(dossier_id, "jour_j_data"), {})["salle"]["positions"]
 
+
+
+def test_la_salle_en_3d_donne_la_liste_d_achats_et_l_ajoute_au_budget():
+    page, dossier_id = ecran_du_mariage(onglet="planning", section="salle_3d")
+    page.run()
+    next(champ for champ in page.number_input if champ.label == "Nombre d'invités").set_value(40)
+    bouton(page, "Créer le plan de la salle").click().run()
+
+    assert not page.exception
+    assert any(etiquette.label.startswith("Louer ou acheter le mobilier") for etiquette in page.expander)
+
+    page.button(key="achats_au_budget").click().run()
+    postes = [poste["nom"] for poste in Budget(emplacement(dossier_id, "budget_data")).postes]
+
+    assert not page.exception
+    assert POSTE_BUDGET in postes
 
 def test_creer_la_salle_depuis_une_photo():
     page, dossier_id = ecran_du_mariage(onglet="planning", section="salle_3d")
