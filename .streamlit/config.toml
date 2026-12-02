@@ -1,5 +1,5 @@
 [client]
-toolbarMode = "minimal"
+toolbarMode = "viewer"
 showErrorDetails = "none"
 
 [server]
@@ -7,32 +7,63 @@ maxUploadSize = 20
 enableStaticServing = true
 
 [theme]
-base = "light"
-primaryColor = "#471A30"
-backgroundColor = "#F8F1EE"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#2B0E20"
-linkColor = "#84572A"
-borderColor = "#EBDDD8"
-redTextColor = "#8B2340"
-orangeTextColor = "#84572A"
-yellowTextColor = "#84572A"
-greenTextColor = "#426043"
-grayTextColor = "#6E5A63"
-blueTextColor = "#6E5A63"
-showWidgetBorder = true
+showWidgetBorder = false
 showSidebarBorder = false
-baseRadius = "12px"
-buttonRadius = "12px"
-baseFontSize = 16
-font = "Jost:https://fonts.googleapis.com/css2?family=Jost:wght@300..500&display=swap"
-headingFont = "Gilda Display:https://fonts.googleapis.com/css2?family=Gilda+Display&display=swap"
-headingFontWeights = 400
+baseRadius = "14px"
+buttonRadius = "999px"
+baseFontSize = 15
+font = "Rubik:https://fonts.googleapis.com/css2?family=Rubik:wght@400..600&display=swap"
+headingFont = "Josefin Sans:https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@200..400&display=swap"
+headingFontWeights = [300, 300, 400, 400, 400, 400]
 
-[theme.sidebar]
-primaryColor = "#C79A5B"
-backgroundColor = "#2B0E20"
-secondaryBackgroundColor = "#3A172B"
-textColor = "#F8F1EE"
-linkColor = "#C79A5B"
-borderColor = "#55364A"
+[theme.dark]
+primaryColor = "#F3EDE0"
+backgroundColor = "#0D1220"
+secondaryBackgroundColor = "#161D2D"
+textColor = "#F3EDE0"
+linkColor = "#7CF0C5"
+borderColor = "#232D44"
+dataframeHeaderBackgroundColor = "#1B2336"
+redColor = "#E8907A"
+redTextColor = "#E8907A"
+orangeColor = "#D9B26F"
+orangeTextColor = "#D9B26F"
+yellowColor = "#D9B26F"
+yellowTextColor = "#D9B26F"
+greenColor = "#7FDFB0"
+greenTextColor = "#7FDFB0"
+blueColor = "#A2C2FF"
+blueTextColor = "#A2C2FF"
+grayTextColor = "#A9AAC4"
+
+[theme.dark.sidebar]
+backgroundColor = "#0D1220"
+secondaryBackgroundColor = "#161D2D"
+textColor = "#F3EDE0"
+borderColor = "#232D44"
+
+[theme.light]
+primaryColor = "#192239"
+backgroundColor = "#F3F7FB"
+secondaryBackgroundColor = "#FDFEFF"
+textColor = "#192239"
+linkColor = "#097557"
+borderColor = "#E2E7F2"
+dataframeHeaderBackgroundColor = "#ECF1F7"
+redColor = "#B33426"
+redTextColor = "#B33426"
+orangeColor = "#8E5A14"
+orangeTextColor = "#8E5A14"
+yellowColor = "#8E5A14"
+yellowTextColor = "#8E5A14"
+greenColor = "#14744D"
+greenTextColor = "#14744D"
+blueColor = "#355DA9"
+blueTextColor = "#355DA9"
+grayTextColor = "#596072"
+
+[theme.light.sidebar]
+backgroundColor = "#F3F7FB"
+secondaryBackgroundColor = "#FDFEFF"
+textColor = "#192239"
+borderColor = "#E2E7F2"

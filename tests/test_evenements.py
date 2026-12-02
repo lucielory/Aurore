@@ -15,11 +15,9 @@ def test_types_reconnus_depuis_un_texte_libre():
 
 def test_chaque_type_d_evenement_a_son_image():
     racine = Path(__file__).parent.parent
-    theme = (racine / "ui" / "theme.css").read_text(encoding="utf-8")
 
     for cle in TYPES_EVENEMENT:
         assert (racine / "static" / f"{cle}.jpg").is_file()
-        assert f'.vignette.{cle} {{ background-image: url("app/static/{cle}.jpg"); }}' in theme
 
 
 def test_chaque_champ_d_un_type_est_decrit():

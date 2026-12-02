@@ -23,6 +23,7 @@ from textes import (
 )
 from ui import design
 from ui.accueil import VueAccueil
+from ui.barre import VueBarre
 from ui.budget import VueBudget
 from ui.clients import VueClients
 from ui.commun import (
@@ -45,7 +46,7 @@ from ui.design import icone, sans_icone
 from ui.discussion import VueDiscussion
 from ui.documents import VueDocuments
 from ui.fiche import VueFiche
-from ui.habillage import compte_a_rebours, details_dossier_html, jours_restants, nom_organisateur, salutation
+from ui.habillage import DOSSIER_VIDE, DOSSIER_VIDE_PARTAGE, compte_a_rebours, details_dossier_html, jours_restants, nom_organisateur, salutation
 from ui.inspiration import VueInspiration
 from ui.invites import VueInvites
 from ui.messages import VueMessages
@@ -71,19 +72,27 @@ class InterfaceUtilisateur(Vue):
     def afficher_choix_dossier(self):
         identifiants = list(self.ctx.dossiers)
         ouverte = self.page_ouverte()
+        actif = self.ctx.dossiers.get(self.ctx.dossier_id) if self.ctx.dossier_id else None
+
+        if actif:
+            sous_ligne = " · ".join(filter(None, [libelle_evenement(actif), compte_a_rebours(jours_restants(actif.get("date")))]))
+            carte = design.carte_dossier_html(noms_courts(actif.get("noms")), libelle_court(actif), sous_ligne)
+        else:
+            carte = design.carte_dossier_html("", "Choisir un client", pluriel(len(identifiants), "dossier"))
 
         with st.container(key="menu-dossier"):
+            design.afficher_html(carte)
             choix = st.selectbox(
-                "Dossier", identifiants, index=identifiants.index(self.ctx.dossier_id) if self.ctx.dossier_id else None,
+                "Changer de dossier", identifiants, index=identifiants.index(self.ctx.dossier_id) if self.ctx.dossier_id else None,
                 placeholder="Choisir un client…", label_visibility="collapsed",
                 format_func=lambda dossier_id: libelle_court(self.ctx.dossiers[dossier_id])
             )
 
-            if self.ctx.dossier_id:
-                st.button(
-                    "Fermer ce client", icon=":material/close:", type="tertiary", key="fermer_dossier",
-                    on_click=fermer_dossier, args=(ouverte if ouverte in PAGES_GLOBALES else "accueil",)
-                )
+        if self.ctx.dossier_id:
+            st.button(
+                "Fermer ce client", icon=":material/close:", type="tertiary", key="fermer_dossier",
+                on_click=fermer_dossier, args=(ouverte if ouverte in PAGES_GLOBALES else "accueil",)
+            )
 
         if choix and choix != self.ctx.dossier_id:
             st.session_state.dossier_actif = choix
@@ -96,8 +105,8 @@ class InterfaceUtilisateur(Vue):
 
     def choisir_vue(self):
         self.ctx.profil = st.segmented_control(
-            "Vue", [nom for nom in PROFILS if PROFILS_ACTIFS.get(nom, True)], default=ORGANISATEUR, key="profil", format_func=LIBELLES_PROFIL.get,
-            bind="query-params", required=True, label_visibility="collapsed"
+            "Espace", [nom for nom in PROFILS if PROFILS_ACTIFS.get(nom, True)], default=ORGANISATEUR, key="profil", format_func=LIBELLES_PROFIL.get,
+            bind="query-params", required=True
         )
 
         if self.ctx.profil == PRESTATAIRE and self.ctx.dossier_id and self.ctx.carnet.prestataires:
@@ -181,9 +190,12 @@ class InterfaceUtilisateur(Vue):
 
         with st.expander("Récapitulatif du dossier"):
             if profil == PRESTATAIRE:
-                design.afficher_html(details_dossier_html(affichage, CHAMPS_DOSSIER_PRESTATAIRE, self.details_pour_prestataire(donnees)))
+                design.afficher_html(
+                    details_dossier_html(affichage, CHAMPS_DOSSIER_PRESTATAIRE, self.details_pour_prestataire(donnees), DOSSIER_VIDE_PARTAGE)
+                )
             else:
-                design.afficher_html(details_dossier_html(affichage, CHAMPS_ESSENTIELS, details_dossier(donnees)))
+                texte_vide = DOSSIER_VIDE if profil == ORGANISATEUR else DOSSIER_VIDE_PARTAGE
+                design.afficher_html(details_dossier_html(affichage, CHAMPS_ESSENTIELS, details_dossier(donnees), texte_vide))
                 nombre_echanges = len(donnees["historique"])
 
                 if nombre_echanges:
@@ -203,8 +215,7 @@ class InterfaceUtilisateur(Vue):
         if not (a_preparer or a_valider or a_envoyer):
             return
 
-        with st.container(horizontal=True, vertical_alignment="center", key="notification"):
-            st.markdown(", ".join(filter(None, morceaux)))
+        with design.bandeau("notification", "info", "Messages", ", ".join(filter(None, morceaux)), "mail"):
             design.lien_action("Voir dans Messages", "voir-messages", ouvrir_messages, (self.ctx.profil,))
 
 
@@ -248,7 +259,8 @@ class InterfaceUtilisateur(Vue):
 
     def afficher_sans_dossier(self):
         if self.ctx.profil != ORGANISATEUR:
-            design.vide("Revenez à la vue Organisateur et ouvrez un client pour voir ce qu'il voit.")
+            VueBarre(self.ctx).afficher()
+            design.vide("Revenez à la vue Organisateur et ouvrez un client pour voir ce qu'il voit.", "Aucun client ouvert")
             return
 
         afficheurs = {
@@ -259,11 +271,13 @@ class InterfaceUtilisateur(Vue):
         }
 
         with st.container(key="page"):
+            VueBarre(self.ctx).afficher(self.ctx.synthese["a_faire"])
             self.afficher_section(afficheurs[self.page_ouverte()])
 
 
     def afficher_premier_dossier(self):
         titre, intro = ACCUEILS[ORGANISATEUR]
+        VueBarre(self.ctx).afficher()
         design.afficher_html(design.logo_html())
         design.grand_titre(titre, salutation(), intro)
         afficher_tuiles("tuiles", ouvrir_nouveau_dossier)
@@ -293,7 +307,8 @@ class InterfaceUtilisateur(Vue):
             return
 
         if profil == PRESTATAIRE and not self.ctx.prestataire:
-            design.vide("Aucun prestataire dans le carnet : ajoutez-en depuis l'espace Organisateur (onglet Prestataires).")
+            VueBarre(self.ctx).afficher()
+            design.vide("Ajoutez-en depuis l'espace Organisateur, onglet Prestataires.", "Aucun prestataire dans le carnet")
             return
 
         self.ctx.preparer_conversation()
@@ -304,6 +319,7 @@ class InterfaceUtilisateur(Vue):
             VueDiscussion(self.ctx).traiter_message(profil)
 
         with page:
+            VueBarre(self.ctx).afficher(self.ctx.synthese["a_faire"] if profil == ORGANISATEUR else None)
             VueDiscussion(self.ctx).afficher_message_echoue(profil)
             suggestions = self.ctx.messagerie.a_preparer(
                 detecter_messages(self.ctx.fiche_evenement.donnees, self.ctx.carnet, self.ctx.agenda, self.ctx.budget)

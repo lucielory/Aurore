@@ -1,3 +1,4 @@
+from functools import cached_property
 
 import streamlit as st
 
@@ -9,6 +10,7 @@ from donnees.fiche_evenement import FicheEvenement
 from donnees.migration import migrer_json
 from llm.agent import AgentConversation
 from llm.outils import Outils
+from metier.accueil import synthese
 from metier.agenda import Agenda
 from metier.budget import Budget
 from metier.devis import CarnetDevis
@@ -169,6 +171,11 @@ class Contexte:
             infos_prestataire["budget_prestation"] = self.budget.prevu_pour(prestataire)
 
         return infos_prestataire
+
+
+    @cached_property
+    def synthese(self):
+        return synthese()
 
 
     def rdvs_visibles(self, rdvs):
