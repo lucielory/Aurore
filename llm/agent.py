@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -23,6 +24,7 @@ TAILLE_IMAGE_MAX = 1024
 MAX_JETONS_DESCRIPTION = 350
 MAX_JETONS_ANALYSE = 120
 MAX_JETONS_PLAN = 2500
+LECTURES_PLAN = 3
 TEXTE_PHOTO_SEULE = "Voici une photo pour notre projet, qu'en penses-tu ?"
 
 PROFILS = {
@@ -305,13 +307,36 @@ class AgentConversation(Agent):
             "Imagine la salle vue de dessus, comme un plan : x et y donnent le centre de chaque objet, entre 0 et 1, "
             "mesurés par rapport aux murs de la salle et pas aux bords de l'image : x = 0 au mur de gauche et 1 au mur "
             "de droite, y = 0 au mur du haut (le mur du fond sur une photo) et 1 au mur du bas (le plus proche sur une "
-            "photo). Si la salle est vide, donne une liste de tables vide. N'invente rien."
+            "photo). Sur une photo en perspective, reconstitue la vraie vue de dessus au lieu de recopier la place des "
+            "objets dans l'image : une rangée de tables qui s'éloigne est droite et parallèle aux murs même si elle "
+            "semble pencher vers le centre, et les tables du fond paraissent plus petites et plus serrées qu'elles ne "
+            "le sont. Compte les tables cachées derrière d'autres si on devine la rangée. "
+            "Si la salle est vide, donne une liste de tables vide. N'invente rien."
         )
         message = self.appel(
             [message_avec_image(instruction, preparer_image(contenu))], modele=MODELE_VISION, max_tokens=MAX_JETONS_PLAN
         )
 
         return self.extraire_json(message.content or "", r"\{.*\}", {})
+
+
+    def lire_plan_salle_plusieurs_fois(self, contenu, elements, formes, essais=LECTURES_PLAN):
+        """Plusieurs lectures en parallèle : une lecture ratée n'empêche pas les autres."""
+        with ThreadPoolExecutor(essais) as executeur:
+            appels = [executeur.submit(self.lire_plan_salle, contenu, elements, formes) for _ in range(essais)]
+
+        lectures, erreur = [], None
+
+        for appel in appels:
+            try:
+                lectures.append(appel.result())
+            except APIError as probleme:
+                erreur = probleme
+
+        if not lectures and erreur:
+            raise erreur
+
+        return lectures
 
 
     def rediger_legende(self, sujet, donnees_evenement, consigne=""):

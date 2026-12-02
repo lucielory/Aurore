@@ -1,6 +1,8 @@
 import re
 import unicodedata
 from collections import Counter
+from itertools import pairwise
+from statistics import median
 from typing import Any
 
 from metier.jour_j import (
@@ -29,6 +31,14 @@ TABLES_MAXIMALES = 60
 
 # Un dîner assis demande environ 1,3 m² par personne, allées comprises
 SURFACE_PAR_PERSONNE_M2 = 1.3
+
+# Redressement en grille (en part de la salle) : deux tables plus proches
+# que ça sont dans la même rangée ou la même colonne. Les écarts de colonne
+# sont plus larges, car la perspective fait pencher les rangées qui fuient.
+ECART_RANGEE = 0.07
+ECART_COLONNE = 0.08
+TABLES_MINIMUM_GRILLE = 4
+REMPLISSAGE_GRILLE = 0.6
 
 # Le mur de l'entrée lu sur l'image, ramené aux murs d'AURORE
 MURS_LUS = {
@@ -249,6 +259,7 @@ class PlanDepuisPhoto:
             "tables_situees": sum(
                 1 for table in self.tables_lues() if self.position_lue(table)
             ),
+            "alignable": self.tables_alignees() != self.points_tables(),
             "entree": self.entree(),
             "couleurs": self.couleurs()
             if type_image == "photo" else {},
@@ -274,14 +285,101 @@ class PlanDepuisPhoto:
 
         return noms + self.elements_lus()
 
+    @staticmethod
+    def groupes(valeurs: list[float], ecart: float) -> list[list[int]]:
+        """Les indices des valeurs proches, groupe par groupe, dans l'ordre."""
+        ordre = sorted(range(len(valeurs)), key=valeurs.__getitem__)
+        groupes = [[ordre[0]]]
+
+        for avant, apres in pairwise(ordre):
+            if valeurs[apres] - valeurs[avant] > ecart:
+                groupes.append([])
+
+            groupes[-1].append(apres)
+
+        return groupes
+
+    @staticmethod
+    def aligner(
+        points: list[tuple[float, float]]
+    ) -> list[tuple[float, float]]:
+        """Remet sur une grille des tables lues à peu près en rangées.
+
+        Sur une photo en perspective, une rangée qui s'éloigne semble
+        pencher et les rangées du fond semblent serrées. Si les tables
+        forment des rangées et des colonnes, chaque colonne reprend sa
+        position moyenne et les rangées sont espacées régulièrement.
+        Une disposition libre (pas de grille) est laissée telle quelle.
+        """
+        if len(points) < TABLES_MINIMUM_GRILLE:
+            return points
+
+        rangees = PlanDepuisPhoto.groupes(
+            [y for _, y in points], ECART_RANGEE
+        )
+        colonnes = PlanDepuisPhoto.groupes(
+            [x for x, _ in points], ECART_COLONNE
+        )
+        cases = {
+            (rang, colonne)
+            for rang, groupe in enumerate(rangees) for colonne, autre in
+            enumerate(colonnes) for index in groupe if index in autre
+        }
+        grille = len(rangees) * len(colonnes)
+
+        if (
+            len(rangees) < 2 or len(colonnes) < 2 or len(cases) < len(points)
+            or len(points) < REMPLISSAGE_GRILLE * grille
+        ):
+            return points
+
+        x_colonnes = [
+            sum(points[index][0] for index in groupe) / len(groupe)
+            for groupe in colonnes
+        ]
+        y_rangees = [
+            sum(points[index][1] for index in groupe) / len(groupe)
+            for groupe in rangees
+        ]
+        pas = (y_rangees[-1] - y_rangees[0]) / (len(rangees) - 1)
+        alignes = list(points)
+
+        for rang, groupe in enumerate(rangees):
+            for index in groupe:
+                colonne = next(
+                    numero for numero, autre in enumerate(colonnes)
+                    if index in autre
+                )
+                alignes[index] = (
+                    round(x_colonnes[colonne], 3),
+                    round(y_rangees[0] + rang * pas, 3)
+                )
+
+        return alignes
+
+    def points_tables(self) -> list[tuple[float, float]]:
+        return [
+            position for table in self.tables_lues()
+            if (position := self.position_lue(table)) is not None
+        ]
+
+    def tables_alignees(self) -> list[tuple[float, float]]:
+        return self.aligner(self.points_tables())
+
     def positions(
-        self, largeur: float, profondeur: float, noms: set[str]
+        self, largeur: float, profondeur: float, noms: set[str],
+        aligner: bool = False
     ) -> dict[str, list[float]]:
         """Les fractions de la photo, en unités du plan de salle."""
         positions = {}
+        redressees = iter(self.tables_alignees()) if aligner else None
 
         for nom, entree in self.positions_lues():
             position = self.position_lue(entree)
+
+            # Les tables ordinaires situées, dans le même ordre que points_tables
+            if redressees and position and nom.startswith("Table "):
+                position = next(redressees)
 
             if nom in noms and position is not None:
                 positions[nom] = [
@@ -309,8 +407,9 @@ class PlanDepuisPhoto:
         return {
             "tables": tables,
             "elements": elements,
-            "positions": self.positions(largeur, profondeur, noms)
-            if garder_positions else {},
+            "positions": self.positions(
+                largeur, profondeur, noms, bool(reglages.get("aligner"))
+            ) if garder_positions else {},
             "dimensions": {"largeur": largeur, "profondeur": profondeur},
             "entree": entree_valide(reglages.get("entree")),
             "couleurs": {
@@ -330,3 +429,123 @@ class PlanDepuisPhoto:
         surface = float(reglages["largeur_m"]) * float(reglages["profondeur_m"])
 
         return surface >= personnes * SURFACE_PAR_PERSONNE_M2
+
+
+class ConsensusLectures:
+    """Plusieurs lectures de la même image, réduites à une seule.
+
+    Le modèle vision ne répond pas toujours pareil : une table de plus,
+    un DJ inventé, l'entrée sur le mauvais mur. On garde ce sur quoi la
+    majorité des lectures s'accorde, et on mesure leur accord.
+    """
+
+    def __init__(self, lectures: list[Any]) -> None:
+        self.lectures = [
+            lecture for lecture in lectures
+            if isinstance(lecture, dict) and lecture
+        ]
+
+    @staticmethod
+    def majoritaire(valeurs: list[Any]) -> Any:
+        return Counter(valeurs).most_common(1)[0][0] if valeurs else None
+
+    def nombres(self, cle: str) -> list[float]:
+        nombres = []
+
+        for lecture in self.lectures:
+            valeur = PlanDepuisPhoto.nombre(lecture.get(cle), 0, 1e6, 0)
+
+            if valeur:
+                nombres.append(valeur)
+
+        return nombres
+
+    def nombre_de_tables(self, lecture: dict) -> int:
+        return len(PlanDepuisPhoto(lecture).tables_lues())
+
+    def reference(self) -> dict:
+        """La lecture qui a le nombre de tables le plus fréquent ; sans
+        majorité (8, 10 et 12), celle du milieu plutôt qu'une extrême."""
+        nombres = [self.nombre_de_tables(lecture) for lecture in self.lectures]
+        nombre = self.majoritaire(nombres)
+
+        if nombres.count(nombre) * 2 <= len(nombres):
+            nombre = sorted(nombres)[(len(nombres) - 1) // 2]
+
+        return self.lectures[nombres.index(nombre)]
+
+    def accord(self) -> float:
+        """La part des lectures d'accord sur le nombre de tables."""
+        if not self.lectures:
+            return 0.0
+
+        nombres = [self.nombre_de_tables(lecture) for lecture in self.lectures]
+
+        return nombres.count(self.majoritaire(nombres)) / len(nombres)
+
+    def entree(self) -> dict | None:
+        lues = [
+            (PlanDepuisPhoto.mur(lecture["entree"].get("mur")), lecture["entree"])
+            for lecture in self.lectures
+            if isinstance(lecture.get("entree"), dict)
+        ]
+        murs = [mur for mur, _ in lues if mur]
+
+        if len(murs) * 2 <= len(self.lectures):
+            return None
+
+        mur = self.majoritaire(murs)
+        positions = [
+            position for autre, entree in lues
+            if autre == mur
+            and (position := PlanDepuisPhoto.fraction(entree.get("position")))
+            is not None
+        ]
+
+        return {"mur": mur, "position": median(positions) if positions else 0.5}
+
+    def elements(self, reference: dict) -> list[dict]:
+        """Les éléments vus par la majorité des lectures."""
+        vus: Counter = Counter()
+        exemples: dict[str, dict] = {}
+
+        for lecture in self.lectures:
+            for nom, entree in PlanDepuisPhoto(lecture).elements_lus():
+                vus[nom] += 1
+                exemples.setdefault(nom, entree)
+
+        dans_la_reference = dict(PlanDepuisPhoto(reference).elements_lus())
+
+        return [
+            {**dans_la_reference.get(nom, exemples[nom]), "nom": nom}
+            for nom in ELEMENTS_SALLE
+            if vus[nom] * 2 > len(self.lectures)
+        ]
+
+    def lecture(self) -> dict:
+        if not self.lectures:
+            return {}
+
+        reference = self.reference()
+        avec_honneur = sum(
+            1 for lecture in self.lectures
+            if PlanDepuisPhoto(lecture).places_honneur()
+        )
+        lecture = {
+            **reference,
+            "type_image": self.majoritaire([
+                PlanDepuisPhoto.sans_accents(autre.get("type_image"))
+                for autre in self.lectures
+            ]),
+            "elements": self.elements(reference),
+            "entree": self.entree()
+        }
+
+        for cle in ("largeur_m", "profondeur_m"):
+            if self.nombres(cle):
+                lecture[cle] = median(self.nombres(cle))
+
+        if avec_honneur * 2 <= len(self.lectures):
+            lecture["table_honneur"] = None
+
+        return lecture

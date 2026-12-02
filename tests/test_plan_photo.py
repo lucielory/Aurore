@@ -1,3 +1,5 @@
+import itertools
+
 import pytest
 
 from donnees.stockage import Emplacement
@@ -6,6 +8,7 @@ from metier.plan_photo import (
     COTE_MAXIMAL_M,
     COTE_MINIMAL_M,
     PLACES_PAR_DEFAUT,
+    ConsensusLectures,
     PlanDepuisPhoto,
 )
 from metier.salle import (
@@ -57,6 +60,7 @@ def test_proposition_lue_sur_un_plan():
         "places_honneur": 6,
         "elements": ["Piste de danse", "Bar"],
         "tables_situees": 3,
+        "alignable": False,
         "entree": {"mur": "devant", "position": 0.4, "lue": True},
         # Un plan n'a pas de vraies couleurs : on garde celles du moodboard
         "couleurs": {},
@@ -229,3 +233,91 @@ def test_entree_et_couleurs_enregistrees(jour_j):
     assert salle["entree"] == {"mur": "gauche", "position": 0.3}
     assert salle["couleurs"] == {"nappe": "#F5E6D3"}
     assert disposer(salle, {})["entree"]["x"] == 0
+
+
+# Deux rangées qui fuient vers le fond, comme les lit une photo en perspective
+PENCHEES = [
+    (0.2, 0.85), (0.8, 0.86), (0.25, 0.65), (0.77, 0.71), (0.3, 0.5),
+    (0.75, 0.53), (0.35, 0.35), (0.73, 0.35), (0.4, 0.2), (0.72, 0.17)
+]
+
+
+def test_rangees_penchees_redressees_en_grille():
+    alignees = PlanDepuisPhoto.aligner(PENCHEES)
+
+    assert {x for x, _ in alignees} == {0.3, 0.754}
+    hauteurs = sorted({y for _, y in alignees})
+    ecarts = [apres - avant for avant, apres in itertools.pairwise(hauteurs)]
+    # Des rangées régulièrement espacées, aux arrondis près
+    assert len(hauteurs) == 5 and max(ecarts) - min(ecarts) < 0.002
+
+
+@pytest.mark.parametrize("points", [
+    [(0.1, 0.1), (0.5, 0.3), (0.9, 0.8), (0.3, 0.9), (0.7, 0.5)],
+    [(0.2, 0.2), (0.8, 0.8), (0.5, 0.5)],
+    [(0.2, 0.2), (0.22, 0.21), (0.8, 0.8), (0.82, 0.79)]
+])
+def test_disposition_libre_laissee_telle_quelle(points):
+    assert PlanDepuisPhoto.aligner(points) == points
+
+
+def test_aligner_a_la_creation_du_plan():
+    lecture = {
+        "largeur_m": 20, "profondeur_m": 20,
+        "tables": [{"forme": "Ronde", "places": 8, "x": x, "y": y} for x, y in PENCHEES]
+    }
+    plan = PlanDepuisPhoto(lecture)
+    proposition = plan.proposition()
+    brutes = plan.salle(proposition)["positions"]
+    alignees = plan.salle({**proposition, "aligner": True})["positions"]
+
+    assert proposition["alignable"]
+    assert brutes["Table 1"] == [0.2 * 800, 0.85 * 800]
+    assert alignees["Table 1"][0] == alignees["Table 3"][0] == 0.3 * 800
+
+
+def lecture_de(tables, entree=None, elements=(), **autres):
+    return {
+        "tables": [{"forme": "Ronde", "places": 8, "x": 0.5, "y": 0.5}] * tables,
+        "entree": entree, "elements": [{"nom": nom} for nom in elements], **autres
+    }
+
+
+def test_consensus_garde_la_majorite():
+    consensus = ConsensusLectures([
+        lecture_de(10, {"mur": "haut", "position": 0.4}, ["Bar"], largeur_m=20, type_image="photo"),
+        lecture_de(10, {"mur": "haut", "position": 0.6}, ["Bar", "DJ"], largeur_m=30, type_image="photo"),
+        lecture_de(8, {"mur": "bas"}, [], largeur_m=22, type_image="plan"),
+        None, {}
+    ])
+    lecture = consensus.lecture()
+    proposition = PlanDepuisPhoto(lecture).proposition()
+
+    assert proposition["nombre_tables"] == 10
+    assert proposition["largeur_m"] == 22
+    assert proposition["entree"] == {"mur": "fond", "position": 0.5, "lue": True}
+    # Le DJ n'a été vu qu'une fois sur trois : il est écarté
+    assert proposition["elements"] == ["Bar"]
+    assert proposition["type_image"] == "photo"
+    assert consensus.accord() == pytest.approx(2 / 3)
+
+
+def test_sans_majorite_le_nombre_du_milieu():
+    consensus = ConsensusLectures([lecture_de(8), lecture_de(12), lecture_de(10)])
+
+    assert len(consensus.lecture()["tables"]) == 10
+    assert consensus.accord() == pytest.approx(1 / 3)
+
+
+def test_entree_vue_par_une_minorite_ignoree():
+    lecture = ConsensusLectures([
+        lecture_de(4, {"mur": "gauche"}), lecture_de(4), lecture_de(4)
+    ]).lecture()
+
+    assert PlanDepuisPhoto(lecture).entree()["lue"] is False
+
+
+def test_consensus_sans_lecture():
+    consensus = ConsensusLectures([None, "texte"])
+
+    assert consensus.lecture() == {} and consensus.accord() == 0

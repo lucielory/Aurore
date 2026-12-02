@@ -137,3 +137,29 @@ def test_lire_le_plan_d_une_salle(agent, monkeypatch):
     assert modele == MODELE_VISION
     assert messages[0]["content"][1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
     assert '["Bar"]' in messages[0]["content"][0]["text"]
+
+
+def test_lire_le_plan_trois_fois_malgre_une_panne(agent, monkeypatch):
+    reponses = iter([{"tables": []}, COUPURE, {"tables": [{}]}])
+
+    def lire(*arguments):
+        reponse = next(reponses)
+
+        if isinstance(reponse, Exception):
+            raise reponse
+
+        return reponse
+
+    monkeypatch.setattr(agent, "lire_plan_salle", lire)
+
+    assert sorted(agent.lire_plan_salle_plusieurs_fois(b"", [], []), key=lambda lecture: len(lecture["tables"])) == [{"tables": []}, {"tables": [{}]}]
+
+
+def test_lire_le_plan_toutes_les_lectures_en_panne(agent, monkeypatch):
+    def lire(*arguments):
+        raise COUPURE
+
+    monkeypatch.setattr(agent, "lire_plan_salle", lire)
+
+    with pytest.raises(APIConnectionError):
+        agent.lire_plan_salle_plusieurs_fois(b"", [], [])

@@ -24,7 +24,7 @@ from metier.jour_j import (
     personnes,
 )
 from metier.messages import fiche_publique
-from metier.plan_photo import COTE_MAXIMAL_M, COTE_MINIMAL_M, TABLES_MAXIMALES, TYPES_IMAGE, PlanDepuisPhoto
+from metier.plan_photo import COTE_MAXIMAL_M, COTE_MINIMAL_M, TABLES_MAXIMALES, TYPES_IMAGE, ConsensusLectures, PlanDepuisPhoto
 from metier.rgpd import recap_anonyme, recap_sans_sante, recoit_donnees_sante, sante_partageable
 from metier.salle import EMPLACEMENTS, MARGE, UNITES_PAR_METRE, chevauchements, couleurs_salle, disposer, tables_necessaires
 from metier.salle import emplacement as emplacement_dans_la_salle
@@ -281,17 +281,21 @@ class VuePlanning(Vue):
 
 
     def lire_photo_salle(self, contenu):
-        with st.spinner("AURORE lit la photo de la salle…"):
+        with st.spinner("AURORE lit la photo de la salle, trois fois pour plus de fiabilité…"):
             try:
-                lecture = self.ctx.agent.lire_plan_salle(contenu, ELEMENTS_SALLE, FORMES_TABLE)
+                consensus = ConsensusLectures(self.ctx.agent.lire_plan_salle_plusieurs_fois(contenu, ELEMENTS_SALLE, FORMES_TABLE))
             except OSError:
-                lecture = {}
+                consensus = ConsensusLectures([])
+
+        lecture = consensus.lecture()
 
         if not lecture:
             st.warning("AURORE n'a pas réussi à lire cette image. Essayez une photo plus nette ou un plan vu de dessus.", icon=":material/image_not_supported:")
             return
 
-        st.session_state.salle_photo = {"dossier": st.session_state.get("dossier_actif"), "lecture": lecture, "image": contenu}
+        st.session_state.salle_photo = {
+            "dossier": st.session_state.get("dossier_actif"), "lecture": lecture, "image": contenu, "accord": consensus.accord()
+        }
         st.rerun()
 
 
@@ -337,6 +341,12 @@ class VuePlanning(Vue):
         if proposition["remarques"]:
             reglages.caption(f":material/visibility: {proposition['remarques']}")
 
+        if lecture.get("accord", 1) < 1:
+            reglages.warning(
+                "Les lectures de l'image ne sont pas toutes d'accord sur le nombre de tables : comparez bien avec la photo.",
+                icon=":material/compare:"
+            )
+
         if not PlanDepuisPhoto.surface_suffisante(proposition):
             reglages.warning("La salle semble petite pour autant de places : vérifiez les dimensions.", icon=":material/warning:")
 
@@ -378,12 +388,16 @@ class VuePlanning(Vue):
                 else "Placer les éléments comme sur la photo",
                 value=True
             )
+            aligner = proposition["alignable"] and st.checkbox(
+                "Aligner les tables en rangées droites", value=True,
+                help="Corrige la perspective d'une photo : une rangée qui s'éloigne semble pencher et se resserrer."
+            )
 
             if st.form_submit_button("Créer ce plan", type="primary", icon=":material/view_in_ar:"):
                 choix = {
                     "largeur_m": largeur_m, "profondeur_m": profondeur_m, "nombre_tables": nombre,
                     "forme": forme, "places": places, "places_honneur": places_honneur, "elements": elements,
-                    "entree": entree, "couleurs": couleurs
+                    "entree": entree, "couleurs": couleurs, "aligner": aligner
                 }
                 self.ctx.jour_j.amenager_depuis_photo(plan.salle(choix, garder))
                 st.session_state.pop("salle_photo", None)
