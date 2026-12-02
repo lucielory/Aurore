@@ -100,9 +100,9 @@
 
 .texte-ligne.facture .tag { flex: none; }
 
-/* Faire-part : texte lisible dans sa carte */
+/* Faire-part : texte lisible dans sa carte (sauf les boutons, qui gardent leurs couleurs) */
 
-.stApp .st-key-carte-faire-part p {
+.stApp .st-key-carte-faire-part p:not(button p) {
     max-width: 68ch;
     color: var(--encre);
     font-size: 15px;

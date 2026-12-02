@@ -25,7 +25,7 @@
     width: auto;
     flex: none;
     margin-left: auto;
-    gap: 8px;
+    gap: 10px;
 }
 
 /* Grille de cartons */
@@ -41,8 +41,8 @@
 
 .stApp [class*="st-key-carte-presta-"] {
     height: 100%;
-    gap: 12px;
-    padding: 24px 24px 22px;
+    gap: 20px;
+    padding: 26px 26px 24px;
 }
 
 [class*="st-key-carte-presta-"] > :last-child { margin-top: auto; }
@@ -73,7 +73,7 @@
 }
 
 .stApp .presta-notes {
-    margin: 0;
+    margin: 0 0 6px;
     color: var(--encre-2);
     font-size: 14.5px;
     line-height: 1.55;
@@ -129,7 +129,7 @@
 /* Réponse tirée des documents : texte libre signé d'une étincelle dorée */
 
 .stApp [class*="st-key-docs-reponse-"] {
-    gap: 8px;
+    gap: 10px;
     padding: 4px 0 4px 34px;
     position: relative;
 }

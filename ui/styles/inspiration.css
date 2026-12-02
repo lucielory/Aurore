@@ -122,7 +122,7 @@
 /* Galerie de photos : statut de publication par usage */
 
 .stApp [class*="st-key-carte-photo-"] {
-    gap: 12px;
+    gap: 16px;
     margin-bottom: 6px;
 }
 
