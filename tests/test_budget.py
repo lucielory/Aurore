@@ -87,5 +87,4 @@ def test_budget_et_factures_d_un_prestataire(tmp_path):
     traiteur = {"nom": "Saveurs d'Orient", "categorie": "Traiteur", "poste_budget": None}
 
     assert budget.prevu_pour(traiteur) == 5000
-    assert [facture["libelle"] for facture in budget.factures_de(traiteur)] == ["Acompte", "Frais Saveurs d'Orient"]
     assert budget.resume()[0] == {"nom": "Traiteur", "montant_prevu": 5000, "engage": 1500}

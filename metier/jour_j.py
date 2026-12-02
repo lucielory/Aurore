@@ -1,5 +1,3 @@
-import csv
-import io
 import math
 import re
 from typing import Any
@@ -75,32 +73,6 @@ def personnes(invite: dict) -> int:
 
 def invites_a_placer(invites: list[dict]) -> list[dict]:
     return [invite for invite in invites if invite["statut"] != "Décliné"]
-
-
-def nom_marque_place(invite: dict) -> str:
-    # Le nom des accompagnants n'est pas connu : on indique leur nombre pour prévoir les cartons
-    return f"{invite['nom']} (+{invite['accompagnants']})" if invite["accompagnants"] else invite["nom"]
-
-
-def marque_places(repartition: dict[str, list[dict]], non_places: list[dict]) -> list[dict]:
-    """Pour l'imprimeur : seulement le nom et la table, jamais le régime ni les allergies."""
-    lignes = [
-        {"Table": table, "Nom": nom_marque_place(invite)}
-        for table, invites in repartition.items()
-        for invite in sorted(invites, key=lambda invite: invite["nom"])
-    ]
-    return lignes + [
-        {"Table": AUCUNE_TABLE, "Nom": nom_marque_place(invite)}
-        for invite in sorted(non_places, key=lambda invite: invite["nom"])
-    ]
-
-
-def marque_places_csv(lignes: list[dict]) -> bytes:
-    sortie = io.StringIO()
-    ecrivain = csv.DictWriter(sortie, fieldnames=["Table", "Nom"], delimiter=";")
-    ecrivain.writeheader()
-    ecrivain.writerows(lignes)
-    return sortie.getvalue().encode("utf-8-sig")
 
 
 def creer_tables(nombre: int, places: int, forme: str, places_honneur: int) -> list[dict]:

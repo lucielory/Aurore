@@ -10,7 +10,7 @@ from config.evenements import (
     champs_du_type,
     type_du_dossier,
 )
-from config.profils import CLIENTS, ORGANISATEUR, PRESTATAIRE
+from config.profils import CLIENTS, ORGANISATEUR
 from donnees.dossiers import creer as creer_dossier
 from metier.accueil import heure_lisible
 from metier.invites import GROUPES, REGIMES, STATUTS_INVITE
@@ -42,18 +42,7 @@ SECTIONS_ACTIVES = {
 }
 
 
-PROFILS_ACTIFS = {CLIENTS: features.CLIENT_PORTAL, PRESTATAIRE: features.VENDOR_PORTAL}
-
-
-INFOS_PAR_CATEGORIE = {
-    "Traiteur": {"allergies", "invites", "tables"},
-    "Pâtisserie / Chocolaterie": {"allergies", "couverts"},
-    "DJ / Musiciens": {"musique"},
-    "Domaine / Salle": {"couverts", "technique"},
-    "Audiovisuel / Technique": {"technique"},
-    # Noms par table (marque-places) et exemplaires à prévoir : pas de données de santé, pas d'accord nécessaire
-    "Papeterie / Imprimeur": {"papeterie"}
-}
+PROFILS_ACTIFS = {CLIENTS: features.CLIENT_PORTAL}
 
 
 CONFIG_COLONNES_DEROULE = {
@@ -69,8 +58,7 @@ ESPACES = {
     ORGANISATEUR: [
         "accueil", "liste_clients", "messages", "fiche", "planning", "prestataires", "budget", "invites", "inspiration", "statistiques"
     ],
-    CLIENTS: ["recap", "budget_client", "invitations", "discussion"],
-    PRESTATAIRE: ["discussion", "evenement", "agenda_prestataire", "devis_prestataire"]
+    CLIENTS: ["recap", "budget_client", "invitations", "discussion"]
 }
 
 

@@ -10,7 +10,7 @@ from groq import APIConnectionError
 from PIL import Image
 from streamlit.testing.v1 import AppTest
 
-from config.profils import CLIENTS, ORGANISATEUR, PRESTATAIRE
+from config.profils import CLIENTS, ORGANISATEUR
 from donnees.dossiers import NOM_FICHE, NOM_SELECTION, chemin, emplacement, emplacement_acces, emplacement_annuaire, lister
 from donnees.fiche_evenement import FicheEvenement
 from donnees.stockage import charger_donnees
@@ -139,11 +139,9 @@ def test_chaque_ecran_s_affiche_avec_des_donnees(profil, onglet, section):
     assert not page.exception
 
 
-@pytest.mark.parametrize("profil", [CLIENTS, PRESTATAIRE])
-def test_un_lien_impose_sa_vue_et_son_dossier(profil):
-    dossier_id, carnet = dossier_avec_prestataires()
-    prestataire = carnet.prestataires[0]["id"] if profil == PRESTATAIRE else None
-    jeton = LiensAcces(emplacement_acces()).creer(profil, dossier_id, prestataire)
+def test_un_lien_impose_sa_vue_et_son_dossier():
+    dossier_id, _ = dossier_avec_prestataires()
+    jeton, _ = LiensAcces(emplacement_acces()).creer(dossier_id)
     page = AppTest.from_file(APP, default_timeout=60)
     page.query_params["acces"] = jeton
     page.query_params["profil"] = "Organisateur"
@@ -151,52 +149,9 @@ def test_un_lien_impose_sa_vue_et_son_dossier(profil):
     page.run()
 
     assert not page.exception
-    assert pages_du_menu(page) == ESPACES[profil]
+    assert pages_du_menu(page) == ESPACES[CLIENTS]
     assert "Nouveau dossier" not in [bouton.label for bouton in page.button]
     assert "Tom" not in " ".join(texte.value for texte in page.markdown)
-
-
-def test_le_prestataire_technique_voit_le_materiel_sans_la_facturation():
-    nouvelle_page().run()
-    dossier = next(
-        dossier for dossier in lister() if dossier["noms"] == "Claire Dubois"
-    )
-    carnet = Carnet(
-        Annuaire(emplacement_annuaire()),
-        emplacement(dossier["id"], NOM_SELECTION)
-    )
-    studio = next(
-        prestataire for prestataire in carnet.prestataires
-        if prestataire["nom"] == "Studio Lumen"
-    )
-    jeton = LiensAcces(emplacement_acces()).creer(
-        PRESTATAIRE, dossier["id"], studio["id"]
-    )
-    page = AppTest.from_file(APP, default_timeout=60)
-    page.query_params["acces"] = jeton
-    page.run()
-    textes = " ".join(texte.value for texte in page.markdown)
-
-    assert not page.exception
-    assert "Matériel technique" in textes and "micros sans fil" in textes
-    assert "bon de commande" not in textes
-
-
-def test_l_imprimeur_voit_les_noms_par_table_sans_les_regimes():
-    dossier_id, carnet = dossier_avec_prestataires()
-    remplir(dossier_id)
-    imprimeur = carnet.ajouter_prestataire("Encre & Papier", "Papeterie / Imprimeur", "", "", "", "", 0, None, "")
-    page = AppTest.from_file(APP, default_timeout=60)
-    page.query_params["acces"] = LiensAcces(emplacement_acces()).creer(PRESTATAIRE, dossier_id, imprimeur)
-    page.session_state[f"onglets_{PRESTATAIRE}"] = ONGLETS["evenement"]
-    page.run()
-    tableaux = " ".join(str(tableau.value) for tableau in page.dataframe)
-    textes = " ".join(texte.value for texte in page.markdown) + tableaux
-
-    assert not page.exception
-    assert "Paul Martin (+1)" in tableaux and "Table 1" in tableaux and "Zoé" in tableaux
-    assert "Végan" not in textes and "noix" not in textes
-    assert "Télécharger la liste (Excel, CSV)" in [bouton.label for bouton in page.get("download_button")]
 
 
 def test_modifier_la_fiche_est_enregistre():
@@ -313,14 +268,16 @@ def test_cle_groq_absente(monkeypatch):
     assert "GROQ_KEY" in page.error[0].value
 
 
-def test_creer_puis_revoquer_un_lien_prive():
+def test_creer_puis_revoquer_un_acces_client():
     page, dossier_id = ecran_du_mariage(onglet="fiche")
     page.run()
     avant = {lien["id"] for lien in LiensAcces(emplacement_acces()).du_dossier(dossier_id)}
-    bouton(page, "Créer un lien privé").click().run()
+    bouton(page, "Créer un accès client").click().run()
     nouveau = next(lien["id"] for lien in LiensAcces(emplacement_acces()).du_dossier(dossier_id) if lien["id"] not in avant)
+    code, lien = (element.value for element in page.code)
 
-    assert "acces=" in page.code[0].value
+    assert LiensAcces(emplacement_acces()).acces_par_code(code).dossier_id == dossier_id
+    assert "acces=" in lien
 
     page.button(key=f"revoquer_{nouveau}").click().run()
     assert nouveau not in [lien["id"] for lien in LiensAcces(emplacement_acces()).liens]

@@ -81,9 +81,8 @@ def note_lumiere(etape, soleil):
     return f'<p class="note">{symbole_html(symbole)}{escape(texte)}</p>'
 
 
-def etape_html(etape, soleil, mis_en_avant, maintenant):
-    concerne = bool(mis_en_avant) and mis_en_avant.lower() in etape.intervenants.lower()
-    classes = " ".join(filter(None, ["etape", etape.etat.replace("_", "-"), "concerne" if concerne else ""]))
+def etape_html(etape, soleil, maintenant):
+    classes = f"etape {etape.etat.replace('_', '-')}"
     restant = minutes_restantes(etape, maintenant) if maintenant and etape.etat == "en_cours" else None
     infos = infos_etape(etape)
     morceaux = [
@@ -117,19 +116,19 @@ def chronologie(etapes, soleil):
     return sorted((ligne for ligne in lignes if quand(ligne)), key=quand) + [ligne for ligne in lignes if not quand(ligne)]
 
 
-def ligne_html(element, soleil, mis_en_avant, maintenant):
+def ligne_html(element, soleil, maintenant):
     if isinstance(element, Point):
         return repere_html(element)
 
-    return etape_html(element, soleil, mis_en_avant, maintenant)
+    return etape_html(element, soleil, maintenant)
 
 
-def frise_html(deroule, mis_en_avant=None, jour=None, soleil=None, maintenant=None):
+def frise_html(deroule, jour=None, soleil=None, maintenant=None):
     etapes = etapes_du_jour(deroule, jour or date.today(), maintenant, soleil)
     faites = [etape for etape in etapes if etape.etat == "faite"][:-1]
     lignes = chronologie(etapes, soleil)
-    plus_tot = "".join(ligne_html(ligne, soleil, mis_en_avant, maintenant) for ligne in lignes if ligne in faites)
-    suite = "".join(ligne_html(ligne, soleil, mis_en_avant, maintenant) for ligne in lignes if ligne not in faites)
+    plus_tot = "".join(ligne_html(ligne, soleil, maintenant) for ligne in lignes if ligne in faites)
+    suite = "".join(ligne_html(ligne, soleil, maintenant) for ligne in lignes if ligne not in faites)
     pli = (
         f'<details class="pli-frise"><summary>Plus tôt : {pluriel(len(faites), "étape faite", "étapes faites")}'
         f'{symbole_html("expand_more")}</summary><ol class="frise">{plus_tot}</ol></details>'

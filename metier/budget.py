@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 
 from donnees.stockage import Emplacement, charger_donnees, sauvegarder_donnees
-from metier.prestataires import meme_nom, normaliser_nom
+from metier.prestataires import meme_nom
 
 
 POSTE_ORGANISATION = "Organisation"
@@ -79,17 +79,6 @@ class Budget:
                     return poste["montant_prevu"]
 
         return None
-
-    def factures_de(self, prestataire: dict) -> list[dict]:
-        nom = normaliser_nom(prestataire["nom"])
-        postes = {prestataire["poste_budget"], prestataire["categorie"]}
-
-        return [
-            {**facture, "poste": poste["nom"]}
-            for poste in self.postes
-            for facture in poste["factures"]
-            if poste["nom"] in postes or nom in normaliser_nom(facture["libelle"])
-        ]
 
     def enregistrer_devis(self, numero: str, montants: dict, poste: str, echeance_solde: date) -> None:
         if poste not in [poste_existant["nom"] for poste_existant in self.postes]:

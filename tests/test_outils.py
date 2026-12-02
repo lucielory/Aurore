@@ -3,7 +3,6 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from config.profils import PRESTATAIRE
 from donnees.fiche_evenement import FicheEvenement
 from donnees.stockage import Emplacement
 from llm.outils import Outils
@@ -80,19 +79,6 @@ def test_un_message_de_l_ia_reste_a_valider(outils):
     executer(outils, "preparer_message", destinataire="clients", contenu="Bonjour")
 
     assert [message["statut"] for message in outils.messagerie.messages] == ["à valider"]
-
-
-def test_le_prestataire_ne_peut_rien_ecrire_ni_voir_les_autres(outils):
-    executer(outils, "ajouter_prestataire", nom="DJ Groove", categorie="DJ / Musiciens")
-    executer(outils, "creer_rdv", titre="Dégustation", date_heure=DEMAIN, avec="Traiteur")
-    outils.pour_espace(PRESTATAIRE, outils.carnet.prestataires[0])
-
-    assert executer(outils, "consulter_agenda") == []
-
-    for nom in ("creer_rdv", "consulter_budget", "consulter_prestataires", "preparer_message"):
-        assert "non disponible" in executer(outils, nom)["erreur"]
-
-    assert "regimes" not in executer(outils, "consulter_invites")
 
 
 def test_l_adresse_postale_n_est_jamais_donnee_a_l_ia(outils):

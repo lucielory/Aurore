@@ -73,10 +73,8 @@ Dans `config/features.py`. Un module désactivé n'apparaît pas dans l'interfac
 | `DIGITAL_EVENT_REPRESENTATION` | `True` | Salle en 3D |
 | `SALLE_DEPUIS_PHOTO` | `True` | Plan de salle créé à partir d'une photo, d'un plan ou d'un croquis |
 | `PLAN_ACHETABLE` | `True` | Dans la 3D, un clic sur une chaise, une table ou un élément ouvre sa fiche (prix, quantité, lien vers le produit) |
-| `WHATSAPP_AUTO_SEND` | `False` | Réservé : aucun envoi automatique n'existe et ce flag doit rester à `False` |
 | `VENDOR_RECOMMENDATIONS` | `False` | Recommandations de boutiques et de maquilleurs |
 | `CLIENT_PORTAL` | `True` | Vue Clients (lecture seule) |
-| `VENDOR_PORTAL` | `True` | Vue Prestataire (lecture seule) |
 
 ## Lancer le projet
 
@@ -112,7 +110,8 @@ Aucune clé n'est écrite dans le code.
 ## Accès
 
 - **Organisateur** : mot de passe. Sans mot de passe défini, l'application reste fermée.
-- **Clients et prestataires** : lien privé créé dans **Fiche client › Liens privés**. Il ouvre une seule vue, sur un seul dossier, expire au bout de 90 jours et peut être révoqué. Il n'est affiché qu'une fois.
+- **Clients** : sur la page de connexion, « Vous êtes : Client », puis le code d'accès. L'organisateur le crée dans **Fiche client › Accès du client**, avec un lien direct équivalent. Code et lien ouvrent un seul dossier, en lecture seule, expirent au bout de 90 jours et se révoquent. Ils ne sont affichés qu'une fois.
+- **Prestataires** : ils n'ont pas d'espace. L'organisateur leur écrit depuis Messages.
 
 ## Images du moodboard
 

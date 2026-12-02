@@ -27,7 +27,6 @@ from metier.jour_j import (
     nettoyer_deroule,
     personnes,
 )
-from metier.messages import fiche_publique
 from metier.plan_photo import COTE_MAXIMAL_M, COTE_MINIMAL_M, TABLES_MAXIMALES, TYPES_IMAGE, PlanDepuisPhoto
 from metier.rgpd import recap_anonyme, recap_sans_sante, recoit_donnees_sante, sante_partageable
 from metier.salle import EMPLACEMENTS, MARGE, UNITES_PAR_METRE, chevauchements, couleurs_salle, disposer, tables_necessaires
@@ -102,22 +101,18 @@ def texte_soiree(etapes):
 
 class VuePlanning(Vue):
     def afficher_rappels_rdv(self):
-        for index, rdv in enumerate(self.ctx.rdvs_visibles(self.ctx.agenda.rdvs_proches())):
+        for index, rdv in enumerate(self.ctx.agenda.rdvs_proches()):
             debut = datetime.fromisoformat(rdv["date_heure"])
             date_lisible = f"{debut:%d/%m} à {heure_lisible(debut)}"
             design.bandeau(f"rappel-{index}", "info", "Bientôt :", f"{rdv['titre']} le {date_lisible} avec {rdv['avec']}", "event")
 
 
     def generer_briefing(self, rdv):
-        if self.ctx.prestataire:
-            donnees_evenement = self.ctx.infos_pour_destinataire(self.ctx.prestataire["id"])
-            historique, budget, fiche = [], [], fiche_publique(self.ctx.prestataire)
-        else:
-            fiche = self.ctx.carnet.trouver_par_nom(rdv["avec"])
-            besoin_sante = type_rdv(rdv) == "Dégustation" or recoit_donnees_sante(fiche)
-            avec_sante = besoin_sante and sante_partageable(self.ctx.fiche_evenement.donnees)
-            donnees_evenement = self.ctx.fiche_evenement.infos_sans_historique(avec_sante=avec_sante)
-            historique, budget = self.ctx.fiche_evenement.donnees["historique"], self.ctx.budget.resume()
+        fiche = self.ctx.carnet.trouver_par_nom(rdv["avec"])
+        besoin_sante = type_rdv(rdv) == "Dégustation" or recoit_donnees_sante(fiche)
+        avec_sante = besoin_sante and sante_partageable(self.ctx.fiche_evenement.donnees)
+        donnees_evenement = self.ctx.fiche_evenement.infos_sans_historique(avec_sante=avec_sante)
+        historique, budget = self.ctx.fiche_evenement.donnees["historique"], self.ctx.budget.resume()
 
         if self.ctx.liste_invites.invites:
             recap = self.ctx.liste_invites.recap_traiteur()
@@ -127,10 +122,8 @@ class VuePlanning(Vue):
         return self.ctx.agent.preparer_briefing(rdv, donnees_evenement, historique, budget, fiche)
 
 
-    def briefing(self, rdv):
-        if self.ctx.prestataire:
-            return st.session_state.briefings.get(f"{rdv['titre']}_{rdv['date_heure']}")
-
+    @staticmethod
+    def briefing(rdv):
         return rdv.get("briefing")
 
 
@@ -138,16 +131,12 @@ class VuePlanning(Vue):
         with st.spinner(f"AURORE prépare le briefing de « {rdv['titre']} »…"):
             texte = self.generer_briefing(rdv)
 
-        if self.ctx.prestataire:
-            st.session_state.briefings[f"{rdv['titre']}_{rdv['date_heure']}"] = texte
-            return
-
         rdv["briefing"] = texte
         self.ctx.agenda.sauvegarder()
 
 
     def briefing_automatique(self, rdv):
-        if self.ctx.prestataire or rdv.get("briefing") or bornes(rdv)[0] - datetime.now() > DELAI_BRIEFING_AUTOMATIQUE:
+        if rdv.get("briefing") or bornes(rdv)[0] - datetime.now() > DELAI_BRIEFING_AUTOMATIQUE:
             return
 
         try:
@@ -195,7 +184,7 @@ class VuePlanning(Vue):
 
 
     def afficher_rdvs(self, lecture_seule=False):
-        rdvs = self.ctx.rdvs_visibles(self.ctx.agenda.rdvs_a_venir())
+        rdvs = self.ctx.agenda.rdvs_a_venir()
 
         if not rdvs:
             design.vide("Aucun rendez-vous à venir.")
@@ -213,7 +202,7 @@ class VuePlanning(Vue):
                     mime="text/calendar"
                 )
 
-            if self.ctx.outils.avec_outlook and not self.ctx.prestataire and st.button("Envoyer mes rendez-vous vers Outlook", icon=":material/outbox:"):
+            if self.ctx.outils.avec_outlook and st.button("Envoyer mes rendez-vous vers Outlook", icon=":material/outbox:"):
                 with st.spinner("Synchronisation avec Outlook…"):
                     nombre_envoyes = self.ctx.outils.synchroniser_outlook()
 
@@ -230,13 +219,10 @@ class VuePlanning(Vue):
                 duree = st.number_input("Durée (minutes)", min_value=15, step=15, value=60)
                 lieu = st.text_input("Lieu")
 
-                if self.ctx.prestataire:
-                    avec = self.ctx.prestataire["nom"]
-                else:
-                    noms_prestataires = [AUCUN] + [prestataire["nom"] for prestataire in self.ctx.carnet.prestataires]
-                    prestataire_choisi = st.selectbox("Avec quel prestataire", noms_prestataires)
-                    autre = st.text_input("Ou avec quelqu'un d'autre (ex : les clients, la témoin)")
-                    avec = autre or ("" if prestataire_choisi == AUCUN else prestataire_choisi)
+                noms_prestataires = [AUCUN] + [prestataire["nom"] for prestataire in self.ctx.carnet.prestataires]
+                prestataire_choisi = st.selectbox("Avec quel prestataire", noms_prestataires)
+                autre = st.text_input("Ou avec quelqu'un d'autre (ex : les clients, la témoin)")
+                avec = autre or ("" if prestataire_choisi == AUCUN else prestataire_choisi)
 
                 if st.form_submit_button("Ajouter le rendez-vous") and titre:
                     date_heure = datetime.combine(jour, heure).isoformat()

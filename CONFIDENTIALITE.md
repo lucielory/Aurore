@@ -8,7 +8,7 @@ Cette page explique quelles données l'application traite, où elles sont conser
 
 ## Qui utilise l'application
 
-AURORE est utilisée par une organisatrice ou un organisateur d'événements, protégé par un mot de passe (enregistré haché, jamais en clair). Ses clients et ses prestataires peuvent recevoir un lien privé qui leur montre une partie de leur dossier, en lecture seule.
+AURORE est utilisée par une organisatrice ou un organisateur d'événements, protégé par un mot de passe (enregistré haché, jamais en clair). Ses clients peuvent recevoir un code d'accès ou un lien privé qui leur montre une partie de leur dossier, en lecture seule.
 
 ## Données traitées
 
