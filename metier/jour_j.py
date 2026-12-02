@@ -23,6 +23,9 @@ ELEMENTS_SALLE = ["Piste de danse", "Buffet", "DJ", "Bar", "Photobooth", "Arche"
 
 AUCUNE_TABLE = "—"
 
+# Le mur de l'entrée, tel qu'on le voit sur le plan vu de dessus
+MURS = {"devant": "en bas du plan", "fond": "en haut du plan", "gauche": "à gauche du plan", "droite": "à droite du plan"}
+
 
 def heure_valide(texte: Any) -> str:
     correspondance = re.search(r"(\d{1,2})\s*[h:]\s*(\d{2})?", str(texte or ""))
@@ -110,7 +113,7 @@ class JourJ:
     def __init__(self, emplacement: Emplacement) -> None:
         self.emplacement = emplacement
         self.deroule: list[dict] = []
-        self.salle: dict = {"tables": [], "elements": [], "placement": {}, "positions": {}, "couleurs": {}}
+        self.salle: dict = {"tables": [], "elements": [], "placement": {}, "positions": {}, "couleurs": {}, "dimensions": {}, "entree": {}}
         self.charger()
 
     def charger(self) -> None:
@@ -134,6 +137,31 @@ class JourJ:
             "placement": {invite: table for invite, table in self.salle["placement"].items() if table in noms},
             "positions": {nom: position for nom, position in self.salle["positions"].items() if nom in noms | set(elements)}
         }
+        self.sauvegarder()
+
+    def amenager_depuis_photo(self, salle: dict) -> None:
+        """Tables, éléments, positions et dimensions lus sur la photo de la salle."""
+        self.amenager(salle["tables"], salle["elements"])
+        self.salle["positions"] = salle["positions"]
+        self.salle["dimensions"] = salle["dimensions"]
+        self.salle["entree"] = salle["entree"]
+
+        if salle.get("couleurs"):
+            self.salle["couleurs"] = salle["couleurs"]
+
+        self.sauvegarder()
+
+    def revenir_a_la_salle_standard(self) -> None:
+        self.salle["dimensions"] = {}
+        self.salle["positions"] = {}
+        self.salle["entree"] = {}
+        self.sauvegarder()
+
+    def placer_entree(self, mur: str, position: float) -> None:
+        if mur not in MURS or not coordonnee_valide(position):
+            raise ValueError(f"Entrée impossible : {mur}")
+
+        self.salle["entree"] = {"mur": mur, "position": min(max(float(position), 0.0), 1.0)}
         self.sauvegarder()
 
     def placer_element(self, nom: str, x: Any, y: Any) -> None:
@@ -188,11 +216,15 @@ class JourJ:
         return [invite for invite in invites_a_placer(invites) if invite["id"] not in self.salle["placement"]]
 
 
-def generer_plan_table_pdf(repartition: dict[str, list[dict]], donnees_evenement: dict) -> bytes:
+def generer_plan_table_pdf(repartition: dict[str, list[dict]], donnees_evenement: dict, description: str = "") -> bytes:
     pdf = FPDF()
     pdf.add_page()
     pdf.set_font("Helvetica", "B", 18)
     pdf.cell(0, 10, texte_pdf(" - ".join(filter(None, ["Plan de table", donnees_evenement["noms"]]))), new_x="LMARGIN", new_y="NEXT")
+
+    if description:
+        pdf.set_font("Helvetica", "", 10)
+        pdf.multi_cell(0, 5, texte_pdf(description), new_x="LMARGIN", new_y="NEXT")
 
     for table, invites in repartition.items():
         pdf.ln(4)

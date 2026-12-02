@@ -22,6 +22,7 @@ MAX_TOURS_OUTILS = 6
 TAILLE_IMAGE_MAX = 1024
 MAX_JETONS_DESCRIPTION = 350
 MAX_JETONS_ANALYSE = 120
+MAX_JETONS_PLAN = 900
 TEXTE_PHOTO_SEULE = "Voici une photo pour notre projet, qu'en penses-tu ?"
 
 PROFILS = {
@@ -280,6 +281,40 @@ class AgentConversation(Agent):
             "description (une phrase courte)."
         )
         message = self.appel([message_avec_image(instruction, preparer_image(contenu))], modele=MODELE_VISION, max_tokens=MAX_JETONS_ANALYSE)
+
+        return self.extraire_json(message.content or "", r"\{.*\}", {})
+
+
+    def lire_plan_salle(self, contenu, elements, formes):
+        # Réponse courte : Groq limite le modèle vision à 1 000 jetons de réponse par minute
+        instruction = (
+            "Cette image montre la salle d'un événement : un plan d'architecte, une photo prise sur place ou un croquis. "
+            "Décris-la pour en faire un plan de salle vu de dessus. Réponds UNIQUEMENT avec un JSON compact, sur une "
+            "seule ligne, nombres à 2 décimales au plus, ayant les clés : "
+            "type_image (plan, photo ou croquis), "
+            "largeur_m et profondeur_m (dimensions de la salle en mètres ; lis les cotes écrites s'il y en a, "
+            "sinon estime-les d'après les objets connus : une table ronde de 8 fait environ 1,6 m, une porte 0,9 m), "
+            f"forme_tables (la forme la plus fréquente, parmi {json.dumps(formes, ensure_ascii=False)}), "
+            "places_par_table (le nombre de chaises le plus fréquent autour d'une table), "
+            "nombre_tables_estime (le nombre total de tables de la salle, en comptant celles à moitié cachées "
+            "ou coupées par le cadre, sans la table d'honneur), "
+            "positions_tables (seulement sur un plan ou un croquis vu de dessus : la liste des centres [x, y] de "
+            "chaque table, sans la table d'honneur ; sur une photo, une liste vide), "
+            "table_honneur (objet {places, x, y} s'il y a une table d'honneur, une estrade ou des mariés, sinon null), "
+            f"elements (liste d'objets {{nom : une valeur parmi {json.dumps(elements, ensure_ascii=False)}, x, y}}, "
+            "seulement ceux qu'on voit vraiment ; une allée centrale n'est pas une piste de danse), "
+            "entree (objet {mur : haut, bas, gauche ou droite, position : entre 0 et 1 le long de ce mur, "
+            "de gauche à droite pour haut et bas, de haut en bas pour gauche et droite}, null si on ne la voit pas), "
+            "couleurs (objet {nappe, accent} en code hexadécimal #RRGGBB : la couleur des nappes et celle des fleurs "
+            "ou des détails ; seulement sur une photo en couleur, sinon null), "
+            "remarques (une phrase courte en français : ce qui est incertain). "
+            "Imagine la salle vue de dessus : x et y sont entre 0 et 1, mesurés par rapport aux murs de la salle et "
+            "pas aux bords de l'image : x = 0 au mur de gauche et 1 au mur de droite, y = 0 au mur du haut (le mur du "
+            "fond sur une photo) et 1 au mur du bas (le plus proche sur une photo). N'invente rien."
+        )
+        message = self.appel(
+            [message_avec_image(instruction, preparer_image(contenu))], modele=MODELE_VISION, max_tokens=MAX_JETONS_PLAN
+        )
 
         return self.extraire_json(message.content or "", r"\{.*\}", {})
 

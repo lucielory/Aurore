@@ -84,6 +84,23 @@ Chaque décision : le problème, le choix, ce qu'il coûte. Le détail de chaque
 - **Alternative écartée** : une image générée par IA. Elle demanderait un autre fournisseur que Groq et ne respecterait ni le nombre de tables ni les places.
 - **Coût** : Three.js (version figée) est chargé depuis jsDelivr, donc la 3D demande internet et fait confiance à ce service. Le navigateur doit accepter WebGL.
 
+## 13 bis. Plan de salle à partir d'une photo
+
+- **Problème** : saisir à la main la taille de la salle, les tables et leur place est long, alors que l'organisateur a souvent un plan du lieu ou une photo.
+- **Choix** : le modèle vision de Groq déjà utilisé pour les photos décrit la salle en JSON, et `metier/plan_photo.py` traduit cette description en salle AURORE (tables, éléments, positions, dimensions). La 3D existante la dessine sans changement : seule la largeur de la salle, jusque-là fixe, vient désormais des données. L'organisateur relit chaque valeur avant de créer le plan.
+- **Alternative écartée** : reconstruire la salle en vraie 3D à partir de la photo (photogrammétrie, modèles « image vers 3D »). Ces outils sont lourds ou payants, demandent plusieurs photos et donnent un maillage brut qu'on ne pourrait ni modifier ni relier au plan de table.
+- **Photos** : essayé sur de vraies photos de salles, le seul modèle vision de Groq (`qwen3.8-27b`) voit bien le style, les couleurs, la forme des tables, la table d'honneur et le DJ, mais compte mal les tables (3 ou 4 pour une douzaine), les situe mal et ne répond pas pareil d'une lecture à l'autre. Lire plusieurs fois et garder l'avis majoritaire a été essayé puis abandonné : la formule gratuite limite le modèle à 7 000 jetons d'entrée par minute (une lecture en coûte environ 2 500), et surtout 1 000 jetons de réponse par minute et 200 000 jetons par jour : Groq faisait attendre jusqu'à plusieurs minutes, sans corriger le compte. La réponse demandée est donc compacte (une forme et un nombre de places communs, des centres [x, y]) et une seule lecture suffit. Sur une photo, AURORE garde donc le nombre de tables (au moins assez pour les invités), les éléments, l'entrée et les couleurs, et dispose les tables elle-même ; les positions ne viennent que d'un plan ou d'un croquis vu de dessus, que le modèle lit fidèlement.
+- **Alternative écartée** : un modèle vision plus fort (Gemini, GPT, Claude). Il demanderait une deuxième clé et un deuxième fournisseur, payant au-delà d'un quota gratuit.
+- **Entrée et description** : l'entrée devient une donnée de la salle (un mur et une place le long de ce mur), dessinée en 2D et en 3D. La description de la disposition par rapport à l'entrée est calculée en Python à partir des positions plutôt que rédigée par l'IA : elle ne peut pas contredire le plan et se met à jour à chaque déplacement.
+- **Coût** : les dimensions lues sur une photo sont une estimation ; elles sont fiables seulement sur un plan coté. Les éléments que la 3D ne sait pas dessiner (scène, estrade) sont ignorés et peuvent être cités dans les remarques de l'IA.
+
+## 13 ter. Plan de salle achetable
+
+- **Problème** : voir la salle ne suffit pas ; il faut ensuite louer ou acheter tout ce qu'on y voit, et savoir combien en prendre.
+- **Choix** : chaque morceau de la 3D porte le nom de son article (chaise, table ronde, nappe, centre de table, piste de danse…). Un clic sans glisser lance un rayon depuis la souris (le même raycaster que pour déplacer les tables) et ouvre la fiche du premier article touché. Les quantités, les prix et les liens sont calculés en Python par `ListeAchats` à partir de la disposition, puis envoyés à la 3D avec la salle : le JavaScript affiche, il ne calcule rien.
+- **Alternative écartée** : des liens vers les pages de produits d'une boutique. Ils cassent dès que la boutique change son catalogue, et choisir une enseigne n'est pas notre rôle. Le lien ouvre donc une recherche de produit, toujours valide.
+- **Coût** : les prix sont indicatifs (des prix moyens de location pour une journée) et ne remplacent pas un devis.
+
 ## 14. Images du moodboard avec Openverse
 
 - **Problème** : le moodboard n'avait que du texte et des couleurs ; les services de génération d'images et l'API Pinterest sont payants ou fermés.

@@ -294,6 +294,19 @@
 
 .plan-zone.piste { stroke: currentColor; }
 
+.plan-entree {
+    stroke: var(--dorure-3);
+    stroke-width: 9;
+    stroke-linecap: round;
+}
+
+.plan .plan-entree-texte {
+    font-size: 14px;
+    font-weight: 600;
+    fill: var(--dorure-3);
+    text-anchor: middle;
+}
+
 .plan { overflow: visible; }
 
 .plan .plan-bulle {

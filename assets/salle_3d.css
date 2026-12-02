@@ -87,6 +87,51 @@
     pointer-events: none;
 }
 
+.salle .fiche {
+    position: absolute;
+    display: none;
+    right: 12px;
+    bottom: 48px;
+    width: 260px;
+    padding: 14px 16px;
+    border-radius: var(--rayon-m);
+    background: var(--surface);
+    box-shadow: var(--ombre-2);
+    color: var(--encre-2);
+}
+
+.salle .fiche strong {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: 22px;
+    font-weight: 400;
+}
+
+.salle .fiche p { margin: 4px 0; }
+
+.salle .fiche .fiche-total { color: var(--encre); font-weight: 500; }
+
+.salle .fiche-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.salle .fiche a {
+    flex: 1;
+    padding: 8px 12px;
+    border-radius: var(--rayon-m);
+    background: var(--bouton);
+    color: var(--bouton-encre);
+    font: 500 14px/1 var(--police-texte);
+    text-align: center;
+    text-decoration: none;
+}
+
+.salle .fiche a:hover { opacity: 0.9; }
+
 @media (max-width: 767px) {
     .salle button { min-height: 44px; }
 }

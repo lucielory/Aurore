@@ -1,11 +1,13 @@
+import io
 import json
 from types import SimpleNamespace
 
 import httpx
 import pytest
 from groq import APIConnectionError, APITimeoutError, InternalServerError
+from PIL import Image
 
-from llm.agent import AgentConversation
+from llm.agent import MODELE_VISION, AgentConversation
 from llm.base import DELAI_REPONSE, NOMBRE_ESSAIS, Agent, CleGroqManquante
 from llm.outils import Outils
 from textes import ERREUR_IA_PAR_DEFAUT, ERREURS_IA, message_erreur
@@ -116,3 +118,23 @@ def test_messages_d_erreur():
     assert message_erreur(APITimeoutError(request=REQUETE)) == ERREURS_IA["APIConnectionError"]
     assert message_erreur(saturation) == ERREURS_IA["InternalServerError"]
     assert message_erreur(ValueError()) == ERREUR_IA_PAR_DEFAUT
+
+
+def test_lire_le_plan_d_une_salle(agent, monkeypatch):
+    envois = []
+
+    def appel(messages, modele, **options):
+        envois.append((messages, modele))
+        return reponse('Voici : {"largeur_m": 18, "tables": []}')
+
+    monkeypatch.setattr(agent, "appel", appel)
+    image = io.BytesIO()
+    Image.new("RGB", (40, 30), "white").save(image, format="PNG")
+    lecture = agent.lire_plan_salle(image.getvalue(), ["Bar"], ["Ronde"])
+    messages, modele = envois[0]
+
+    assert lecture == {"largeur_m": 18, "tables": []}
+    assert modele == MODELE_VISION
+    assert messages[0]["content"][1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
+    assert '["Bar"]' in messages[0]["content"][0]["text"]
+
