@@ -110,7 +110,7 @@ class JourJ:
     def __init__(self, emplacement: Emplacement) -> None:
         self.emplacement = emplacement
         self.deroule: list[dict] = []
-        self.salle: dict = {"tables": [], "elements": [], "placement": {}, "positions": {}, "couleurs": {}}
+        self.salle: dict = {"tables": [], "elements": [], "placement": {}, "positions": {}, "couleurs": {}, "dimensions": {}}
         self.charger()
 
     def charger(self) -> None:
@@ -134,6 +134,18 @@ class JourJ:
             "placement": {invite: table for invite, table in self.salle["placement"].items() if table in noms},
             "positions": {nom: position for nom, position in self.salle["positions"].items() if nom in noms | set(elements)}
         }
+        self.sauvegarder()
+
+    def amenager_depuis_photo(self, salle: dict) -> None:
+        """Tables, éléments, positions et dimensions lus sur la photo de la salle."""
+        self.amenager(salle["tables"], salle["elements"])
+        self.salle["positions"] = salle["positions"]
+        self.salle["dimensions"] = salle["dimensions"]
+        self.sauvegarder()
+
+    def revenir_a_la_salle_standard(self) -> None:
+        self.salle["dimensions"] = {}
+        self.salle["positions"] = {}
         self.sauvegarder()
 
     def placer_element(self, nom: str, x: Any, y: Any) -> None:

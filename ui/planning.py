@@ -3,6 +3,7 @@ from datetime import datetime
 import streamlit as st
 from groq import APIError
 
+from config import features
 from config.profils import ORGANISATEUR
 from donnees.dossiers import libelle_dossier
 from donnees.stockage import premier
@@ -21,8 +22,9 @@ from metier.jour_j import (
     personnes,
 )
 from metier.messages import fiche_publique
+from metier.plan_photo import COTE_MAXIMAL_M, COTE_MINIMAL_M, TABLES_MAXIMALES, TYPES_IMAGE, PlanDepuisPhoto
 from metier.rgpd import recap_anonyme, recap_sans_sante, recoit_donnees_sante, sante_partageable
-from metier.salle import EMPLACEMENTS, MARGE, chevauchements, couleurs_salle, disposer, tables_necessaires
+from metier.salle import EMPLACEMENTS, MARGE, UNITES_PAR_METRE, chevauchements, couleurs_salle, disposer, tables_necessaires
 from metier.salle import emplacement as emplacement_dans_la_salle
 from textes import CHOIX_TYPE_RDV, date_longue, pluriel
 from ui import composants, design
@@ -265,6 +267,112 @@ class VuePlanning(Vue):
                     self.ctx.jour_j.amenager(creer_tables(nombre, places, forme, places_honneur), elements)
                     st.session_state["version_placement"] = st.session_state.get("version_placement", 0) + 1
                     st.rerun()
+
+        self.afficher_salle_photo(total_personnes)
+
+
+    def lecture_photo(self):
+        # La lecture n'est gardée que pour le client ouvert
+        lecture = st.session_state.get("salle_photo")
+
+        return lecture if lecture and lecture["dossier"] == st.session_state.get("dossier_actif") else None
+
+
+    def lire_photo_salle(self, contenu):
+        with st.spinner("AURORE lit la photo de la salle…"):
+            try:
+                lecture = self.ctx.agent.lire_plan_salle(contenu, ELEMENTS_SALLE, FORMES_TABLE)
+            except OSError:
+                lecture = {}
+
+        if not lecture:
+            st.warning("AURORE n'a pas réussi à lire cette image. Essayez une photo plus nette ou un plan vu de dessus.", icon=":material/image_not_supported:")
+            return
+
+        st.session_state.salle_photo = {"dossier": st.session_state.get("dossier_actif"), "lecture": lecture, "image": contenu}
+        st.rerun()
+
+
+    def afficher_salle_photo(self, total_personnes):
+        if not features.SALLE_DEPUIS_PHOTO:
+            return
+
+        lecture = self.lecture_photo()
+        dimensions = self.ctx.jour_j.salle.get("dimensions") or {}
+
+        with st.expander("Créer le plan à partir d'une photo", icon=":material/photo_camera:", expanded=bool(lecture)):
+            st.caption(
+                "Un plan du lieu, une photo de la salle ou un croquis : AURORE en tire les dimensions, "
+                "les tables et les éléments. Vous relisez tout avant de créer le plan."
+            )
+
+            if dimensions:
+                largeur, profondeur = (dimensions[cote] / UNITES_PAR_METRE for cote in ("largeur", "profondeur"))
+                st.info(f"La salle actuelle vient d'une photo : {largeur:g} × {profondeur:g} m.", icon=":material/straighten:")
+
+                if st.button("Revenir à une salle standard", icon=":material/restart_alt:"):
+                    self.ctx.jour_j.revenir_a_la_salle_standard()
+                    st.rerun()
+
+            fichier = st.file_uploader(
+                "Photo ou plan de la salle", type=["jpg", "jpeg", "png", "webp"],
+                key=f"photo_salle_{st.session_state.get('version_photo_salle', 0)}"
+            )
+
+            if fichier and st.button("Lire la photo avec AURORE", icon=":material/auto_awesome:", type="primary"):
+                self.lire_photo_salle(fichier.getvalue())
+
+            if lecture:
+                self.afficher_lecture_salle(lecture, total_personnes)
+
+
+    def afficher_lecture_salle(self, lecture, total_personnes):
+        plan = PlanDepuisPhoto(lecture["lecture"], self.invites_prevus(total_personnes))
+        proposition = plan.proposition()
+        image, reglages = st.columns([2, 3])
+        image.image(lecture["image"], caption=f"AURORE y voit {TYPES_IMAGE[proposition['type_image']]}.")
+
+        if proposition["remarques"]:
+            reglages.caption(f":material/visibility: {proposition['remarques']}")
+
+        if not PlanDepuisPhoto.surface_suffisante(proposition):
+            reglages.warning("La salle semble petite pour autant de places : vérifiez les dimensions.", icon=":material/warning:")
+
+        with reglages.form("form_salle_photo"):
+            gauche, droite = st.columns(2)
+            largeur_m = gauche.number_input(
+                "Largeur (m)", min_value=float(COTE_MINIMAL_M), max_value=float(COTE_MAXIMAL_M), value=float(proposition["largeur_m"]), step=0.5
+            )
+            profondeur_m = droite.number_input(
+                "Profondeur (m)", min_value=float(COTE_MINIMAL_M), max_value=float(COTE_MAXIMAL_M),
+                value=float(proposition["profondeur_m"]), step=0.5, help="Du fond de la salle jusqu'à l'entrée."
+            )
+            gauche, droite = st.columns(2)
+            nombre = gauche.number_input("Nombre de tables", min_value=1, max_value=TABLES_MAXIMALES, value=max(1, proposition["nombre_tables"]))
+            forme = droite.selectbox("Forme des tables", FORMES_TABLE, index=FORMES_TABLE.index(proposition["forme"]))
+            gauche, droite = st.columns(2)
+            places = gauche.number_input("Places par table", min_value=2, max_value=20, value=proposition["places"])
+            places_honneur = droite.number_input(
+                "Places à la table d'honneur", min_value=0, max_value=30, value=proposition["places_honneur"], help="0 : pas de table d'honneur."
+            )
+            elements = st.multiselect("Dans la salle", ELEMENTS_SALLE, default=proposition["elements"], key="elements_salle_photo")
+            situees = proposition["tables_situees"]
+            garder = st.checkbox(
+                f"Placer les tables comme sur la photo ({pluriel(situees, 'table située', 'tables situées')})" if situees
+                else "Placer les éléments comme sur la photo",
+                value=True
+            )
+
+            if st.form_submit_button("Créer ce plan", type="primary", icon=":material/view_in_ar:"):
+                choix = {
+                    "largeur_m": largeur_m, "profondeur_m": profondeur_m, "nombre_tables": nombre,
+                    "forme": forme, "places": places, "places_honneur": places_honneur, "elements": elements
+                }
+                self.ctx.jour_j.amenager_depuis_photo(plan.salle(choix, garder))
+                st.session_state.pop("salle_photo", None)
+                st.session_state["version_photo_salle"] = st.session_state.get("version_photo_salle", 0) + 1
+                st.session_state["version_placement"] = st.session_state.get("version_placement", 0) + 1
+                st.rerun()
 
 
     def proposer_placement(self, a_placer):

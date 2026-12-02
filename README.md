@@ -71,6 +71,7 @@ Dans `config/features.py`. Un module désactivé n'apparaît pas dans l'interfac
 | `PINTEREST_MOODBOARD_AUTO` | `True` | Liens Pinterest générés pour le moodboard |
 | `MOODBOARD_IMAGES` | `True` | Images libres de droits (Openverse) dans le moodboard et son PDF |
 | `DIGITAL_EVENT_REPRESENTATION` | `True` | Salle en 3D |
+| `SALLE_DEPUIS_PHOTO` | `True` | Plan de salle créé à partir d'une photo, d'un plan ou d'un croquis |
 | `WHATSAPP_AUTO_SEND` | `False` | Réservé : aucun envoi automatique n'existe et ce flag doit rester à `False` |
 | `VENDOR_RECOMMENDATIONS` | `False` | Recommandations de boutiques et de maquilleurs |
 | `CLIENT_PORTAL` | `True` | Vue Clients (lecture seule) |
@@ -122,6 +123,16 @@ Quand AURORE crée le moodboard, elle propose aussi, pour chaque élément (déc
 - Les images sont recadrées en carré et rangées dans `dossiers/<client>/moodboard/` : elles partent avec la suppression du dossier, et le PDF se génère hors ligne.
 - Chaque image affiche son auteur, sa licence et un lien vers la source ; le PDF se termine par la page des crédits.
 - Sans internet, le moodboard reste utilisable sans images.
+
+## Plan de salle à partir d'une photo
+
+Dans **Planning → Plan de salle** ou **Salle en 3D**, l'onglet « Créer le plan à partir d'une photo » accepte un plan d'architecte, une photo prise sur place ou un croquis à la main.
+
+- Le modèle vision de Groq lit l'image et rend une description en JSON : dimensions en mètres (les cotes écrites si le plan en a, sinon une estimation d'après les tables et les portes), tables avec leur forme, leurs places et leur position, table d'honneur, éléments visibles (bar, buffet, piste de danse…).
+- `metier/plan_photo.py` vérifie tout avant usage : dimensions entre 6 et 80 m, 60 tables au plus, éléments reconnus parmi ceux que la 3D sait dessiner. Une salle vide sur la photo reçoit autant de tables que d'invités prévus.
+- L'organisateur relit et corrige la proposition (dimensions, tables, éléments), puis clique sur **Créer ce plan**. Les tables sont posées là où la photo les montre, ou disposées automatiquement si on décoche la case.
+- La salle garde ses vraies dimensions dans le plan 2D et la 3D. **Revenir à une salle standard** retrouve la salle par défaut.
+- Un avertissement apparaît si la surface semble trop petite pour le nombre de places (environ 1,3 m² par personne assise).
 
 ## Recherche dans les documents (RAG)
 

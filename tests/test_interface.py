@@ -356,6 +356,34 @@ def test_choisir_la_salle_puis_placer_le_dj():
     assert "Table d'honneur" in charger_donnees(emplacement(dossier_id, "jour_j_data"), {})["salle"]["positions"]
 
 
+def test_creer_la_salle_depuis_une_photo():
+    page, dossier_id = ecran_du_mariage(onglet="planning", section="salle_3d")
+    image = io.BytesIO()
+    Image.new("RGB", (40, 30), "white").save(image, format="PNG")
+    page.session_state["salle_photo"] = {
+        "dossier": dossier_id, "image": image.getvalue(),
+        "lecture": {
+            "type_image": "plan", "largeur_m": 18, "profondeur_m": 12, "remarques": "Plan coté.",
+            "tables": [{"forme": "Ronde", "places": 8, "x": 0.3, "y": 0.6}, {"forme": "Ronde", "places": 8, "x": 0.7, "y": 0.6}],
+            "elements": [{"nom": "Bar", "x": 0.9, "y": 0.4}]
+        }
+    }
+    page.run()
+
+    assert not page.exception
+    assert any("Plan coté." in texte.value for texte in page.caption)
+
+    bouton(page, "Créer ce plan").click().run()
+    salle = charger_donnees(emplacement(dossier_id, "jour_j_data"), {})["salle"]
+
+    assert not page.exception
+    assert salle["dimensions"] == {"largeur": 720.0, "profondeur": 480.0}
+    assert [table["nom"] for table in salle["tables"]] == ["Table 1", "Table 2"]
+    assert salle["positions"]["Bar"] == [648.0, 192.0]
+    assert "salle_photo" not in page.session_state
+    assert any("18 × 12 m" in texte.value for texte in page.info)
+
+
 def test_rechercher_un_dossier_l_ouvre():
     page = nouvelle_page(onglet="accueil").run()
     dossier = next(dossier for dossier in lister() if dossier["noms"] == "Tom")

@@ -66,65 +66,65 @@ def poser(element: dict, x: float, y: float) -> dict:
     return {**element, "x": x, "y": y}
 
 
-def poser_tables(tables: list[dict], debut: float) -> tuple[list[dict], float]:
+def poser_tables(tables: list[dict], debut: float, largeur: float = LARGEUR_SALLE) -> tuple[list[dict], float]:
     if not tables:
         return [], debut
 
     pas_x = max(table["largeur"] for table in tables) + ALLEE
     pas_y = max(table["profondeur"] for table in tables) + ALLEE
-    colonnes = max(1, int((LARGEUR_SALLE - 4 * MARGE - 2 * ALLEE) // pas_x))
+    colonnes = max(1, int((largeur - 4 * MARGE - 2 * ALLEE) // pas_x))
     posees = []
 
     for index, table in enumerate(tables):
         rang, colonne = divmod(index, colonnes)
         dans_le_rang = min(colonnes, len(tables) - rang * colonnes)
-        x = LARGEUR_SALLE / 2 + (colonne - (dans_le_rang - 1) / 2) * pas_x
+        x = largeur / 2 + (colonne - (dans_le_rang - 1) / 2) * pas_x
         posees.append(poser(table, x, debut + pas_y * (rang + 0.5)))
 
     return posees, debut + pas_y * -(-len(tables) // colonnes)
 
 
-def disposition_automatique(tables: list[dict], elements: list[dict]) -> tuple[list[dict], float]:
+def disposition_automatique(tables: list[dict], elements: list[dict], largeur: float = LARGEUR_SALLE) -> tuple[list[dict], float]:
     par_nom = {element["nom"]: element for element in elements}
     posees = []
     y: float = MARGE + 45
 
     for table in [table for table in tables if table["honneur"]]:
-        posees.append(poser(table, LARGEUR_SALLE / 2, y))
+        posees.append(poser(table, largeur / 2, y))
         y += 75
 
     if "Piste de danse" in par_nom:
-        posees.append(poser(par_nom["Piste de danse"], LARGEUR_SALLE / 2, y + 60))
+        posees.append(poser(par_nom["Piste de danse"], largeur / 2, y + 60))
 
     if "DJ" in par_nom:
-        posees.append(poser(par_nom["DJ"], LARGEUR_SALLE / 2 + (180 if "Piste de danse" in par_nom else 0), y + 60))
+        posees.append(poser(par_nom["DJ"], largeur / 2 + (180 if "Piste de danse" in par_nom else 0), y + 60))
 
     if "Gâteau" in par_nom:
-        posees.append(poser(par_nom["Gâteau"], LARGEUR_SALLE / 2 - 180, y + 60))
+        posees.append(poser(par_nom["Gâteau"], largeur / 2 - 180, y + 60))
 
     if {"Piste de danse", "DJ", "Gâteau"} & par_nom.keys():
         y += 140
 
-    rangees, y = poser_tables([table for table in tables if not table["honneur"]], y)
+    rangees, y = poser_tables([table for table in tables if not table["honneur"]], y, largeur)
     devant = 80 if {"Arche", "Photobooth"} & par_nom.keys() else 0
     profondeur = max(PROFONDEUR_MINIMALE, y + 2 * MARGE + devant)
 
-    for nom, x in [("Buffet", MARGE + 25), ("Bar", LARGEUR_SALLE - MARGE - 25)]:
+    for nom, x in [("Buffet", MARGE + 25), ("Bar", largeur - MARGE - 25)]:
         if nom in par_nom:
             posees.append(poser(par_nom[nom], x, profondeur / 2))
 
-    for nom, x in [("Arche", 120), ("Photobooth", LARGEUR_SALLE - 120)]:
+    for nom, x in [("Arche", 120), ("Photobooth", largeur - 120)]:
         if nom in par_nom:
             posees.append(poser(par_nom[nom], x, profondeur - MARGE - 25))
 
     return posees + rangees, profondeur
 
 
-def borner(element: dict, x: float, y: float, profondeur: float) -> tuple[float, float]:
+def borner(element: dict, x: float, y: float, profondeur: float, largeur: float = LARGEUR_SALLE) -> tuple[float, float]:
     demi_largeur, demi_profondeur = element["largeur"] / 2, element["profondeur"] / 2
 
     return (
-        min(max(x, demi_largeur + MARGE), LARGEUR_SALLE - demi_largeur - MARGE),
+        min(max(x, demi_largeur + MARGE), largeur - demi_largeur - MARGE),
         min(max(y, demi_profondeur + MARGE), profondeur - demi_profondeur - MARGE)
     )
 
@@ -132,22 +132,28 @@ def borner(element: dict, x: float, y: float, profondeur: float) -> tuple[float,
 def disposer(salle: dict, repartition: dict[str, list[dict]]) -> dict:
     tables = [objet_table(table, repartition.get(table["nom"], [])) for table in salle["tables"]]
     elements = [objet(nom, "element", *TAILLES_ELEMENTS[nom]) for nom in salle["elements"] if nom in TAILLES_ELEMENTS]
-    objets, profondeur = disposition_automatique(tables, elements)
+    # Salle lue sur une photo : ses vraies dimensions ; sinon une salle standard qui s'agrandit selon les tables
+    dimensions = salle.get("dimensions") or {}
+    largeur = dimensions.get("largeur") or LARGEUR_SALLE
+    objets, profondeur = disposition_automatique(tables, elements, largeur)
+    profondeur = dimensions.get("profondeur") or profondeur
     positions = salle.get("positions", {})
     places = []
 
     for element in objets:
         x, y = positions.get(element["nom"], (element["x"], element["y"]))
-        places.append(poser(element, *borner(element, x, y, profondeur)))
+        places.append(poser(element, *borner(element, x, y, profondeur, largeur)))
 
-    return {"largeur": LARGEUR_SALLE, "profondeur": profondeur, "objets": places}
+    return {"largeur": largeur, "profondeur": profondeur, "objets": places}
 
 
 def emplacement(disposition: dict, nom: str, choix: str) -> tuple[float, float]:
     part_x, part_y = EMPLACEMENTS[choix]
     element = next(element for element in disposition["objets"] if element["nom"] == nom)
 
-    return borner(element, part_x * disposition["largeur"], part_y * disposition["profondeur"], disposition["profondeur"])
+    return borner(
+        element, part_x * disposition["largeur"], part_y * disposition["profondeur"], disposition["profondeur"], disposition["largeur"]
+    )
 
 
 def se_touchent(premier: dict, second: dict) -> bool:

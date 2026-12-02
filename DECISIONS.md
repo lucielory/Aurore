@@ -84,6 +84,13 @@ Chaque décision : le problème, le choix, ce qu'il coûte. Le détail de chaque
 - **Alternative écartée** : une image générée par IA. Elle demanderait un autre fournisseur que Groq et ne respecterait ni le nombre de tables ni les places.
 - **Coût** : Three.js (version figée) est chargé depuis jsDelivr, donc la 3D demande internet et fait confiance à ce service. Le navigateur doit accepter WebGL.
 
+## 13 bis. Plan de salle à partir d'une photo
+
+- **Problème** : saisir à la main la taille de la salle, les tables et leur place est long, alors que l'organisateur a souvent un plan du lieu ou une photo.
+- **Choix** : le modèle vision de Groq déjà utilisé pour les photos décrit la salle en JSON, et `metier/plan_photo.py` traduit cette description en salle AURORE (tables, éléments, positions, dimensions). La 3D existante la dessine sans changement : seule la largeur de la salle, jusque-là fixe, vient désormais des données. L'organisateur relit chaque valeur avant de créer le plan.
+- **Alternative écartée** : reconstruire la salle en vraie 3D à partir de la photo (photogrammétrie, modèles « image vers 3D »). Ces outils sont lourds ou payants, demandent plusieurs photos et donnent un maillage brut qu'on ne pourrait ni modifier ni relier au plan de table.
+- **Coût** : les dimensions lues sur une photo sont une estimation ; elles sont fiables seulement sur un plan coté. Les éléments que la 3D ne sait pas dessiner (scène, estrade) sont ignorés et peuvent être cités dans les remarques de l'IA.
+
 ## 14. Images du moodboard avec Openverse
 
 - **Problème** : le moodboard n'avait que du texte et des couleurs ; les services de génération d'images et l'API Pinterest sont payants ou fermés.

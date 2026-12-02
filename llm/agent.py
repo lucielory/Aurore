@@ -22,6 +22,7 @@ MAX_TOURS_OUTILS = 6
 TAILLE_IMAGE_MAX = 1024
 MAX_JETONS_DESCRIPTION = 350
 MAX_JETONS_ANALYSE = 120
+MAX_JETONS_PLAN = 2500
 TEXTE_PHOTO_SEULE = "Voici une photo pour notre projet, qu'en penses-tu ?"
 
 PROFILS = {
@@ -280,6 +281,30 @@ class AgentConversation(Agent):
             "description (une phrase courte)."
         )
         message = self.appel([message_avec_image(instruction, preparer_image(contenu))], modele=MODELE_VISION, max_tokens=MAX_JETONS_ANALYSE)
+
+        return self.extraire_json(message.content or "", r"\{.*\}", {})
+
+
+    def lire_plan_salle(self, contenu, elements, formes):
+        instruction = (
+            "Cette image montre la salle d'un événement : un plan d'architecte, une photo prise sur place ou un croquis. "
+            "Décris-la pour en faire un plan de salle vu de dessus. Réponds UNIQUEMENT avec un JSON ayant les clés : "
+            "type_image (plan, photo ou croquis), "
+            "largeur_m et profondeur_m (dimensions de la salle en mètres ; lis les cotes écrites s'il y en a, "
+            "sinon estime-les d'après les objets connus : une table ronde de 8 fait environ 1,6 m, une porte 0,9 m), "
+            f"tables (liste d'objets {{forme : une valeur parmi {json.dumps(formes, ensure_ascii=False)}, "
+            "places : nombre de chaises, x, y}, une entrée par table visible, sans la table d'honneur), "
+            "table_honneur (objet {places, x, y} s'il y a une table d'honneur ou des mariés, sinon null), "
+            f"elements (liste d'objets {{nom : une valeur parmi {json.dumps(elements, ensure_ascii=False)}, x, y}}, "
+            "seulement ceux qu'on voit vraiment), "
+            "remarques (une ou deux phrases en français : ce que tu as vu et ce qui est incertain). "
+            "x et y donnent le centre de chaque objet, entre 0 et 1, mesurés par rapport aux murs de la salle et "
+            "pas aux bords de l'image : x = 0 au mur de gauche et 1 au mur de droite, y = 0 au mur du fond (côté scène "
+            "ou table d'honneur) et 1 au mur de l'entrée. Si la salle est vide, donne une liste de tables vide. N'invente rien."
+        )
+        message = self.appel(
+            [message_avec_image(instruction, preparer_image(contenu))], modele=MODELE_VISION, max_tokens=MAX_JETONS_PLAN
+        )
 
         return self.extraire_json(message.content or "", r"\{.*\}", {})
 
