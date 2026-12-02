@@ -94,6 +94,13 @@ Chaque décision : le problème, le choix, ce qu'il coûte. Le détail de chaque
 - **Entrée et description** : l'entrée devient une donnée de la salle (un mur et une place le long de ce mur), dessinée en 2D et en 3D. La description de la disposition par rapport à l'entrée est calculée en Python à partir des positions plutôt que rédigée par l'IA : elle ne peut pas contredire le plan et se met à jour à chaque déplacement.
 - **Coût** : les dimensions lues sur une photo sont une estimation ; elles sont fiables seulement sur un plan coté. Les éléments que la 3D ne sait pas dessiner (scène, estrade) sont ignorés et peuvent être cités dans les remarques de l'IA.
 
+## 13 ter. Plan de salle achetable
+
+- **Problème** : voir la salle ne suffit pas ; il faut ensuite louer ou acheter tout ce qu'on y voit, et savoir combien en prendre.
+- **Choix** : chaque morceau de la 3D porte le nom de son article (chaise, table ronde, nappe, centre de table, piste de danse…). Un clic sans glisser lance un rayon depuis la souris (le même raycaster que pour déplacer les tables) et ouvre la fiche du premier article touché. Les quantités, les prix et les liens sont calculés en Python par `ListeAchats` à partir de la disposition, puis envoyés à la 3D avec la salle : le JavaScript affiche, il ne calcule rien.
+- **Alternative écartée** : des liens vers les pages de produits d'une boutique. Ils cassent dès que la boutique change son catalogue, et choisir une enseigne n'est pas notre rôle. Le lien ouvre donc une recherche de produit, toujours valide.
+- **Coût** : les prix sont indicatifs (des prix moyens de location pour une journée) et ne remplacent pas un devis.
+
 ## 14. Images du moodboard avec Openverse
 
 - **Problème** : le moodboard n'avait que du texte et des couleurs ; les services de génération d'images et l'API Pinterest sont payants ou fermés.

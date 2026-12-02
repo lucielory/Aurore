@@ -70,3 +70,46 @@
     color: #6B645C;
     pointer-events: none;
 }
+
+.salle .fiche {
+    position: absolute;
+    display: none;
+    right: 12px;
+    bottom: 12px;
+    width: 260px;
+    padding: 14px 16px;
+    border: 1px solid #B8975A;
+    border-radius: 3px;
+    background: #FFFFFF;
+    box-shadow: 0 6px 24px rgba(20, 18, 16, 0.12);
+}
+
+.salle .fiche strong {
+    display: block;
+    margin-bottom: 4px;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 22px;
+    font-weight: 400;
+}
+
+.salle .fiche p { margin: 4px 0; color: #4A443D; }
+
+.salle .fiche .fiche-total { color: #141210; font-weight: 500; }
+
+.salle .fiche-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.salle .fiche a {
+    flex: 1;
+    padding: 6px 12px;
+    border-radius: 3px;
+    background: #141210;
+    color: #FAF7F2;
+    text-align: center;
+    text-decoration: none;
+}
+
+.salle .fiche a:hover { background: #80622F; }
