@@ -2,7 +2,6 @@ import re
 import unicodedata
 from collections import Counter
 from itertools import pairwise
-from statistics import median
 from typing import Any
 
 from metier.jour_j import (
@@ -177,7 +176,28 @@ class PlanDepuisPhoto:
         return [entree for entree in valeur if isinstance(entree, dict)]
 
     def tables_lues(self) -> list[dict]:
-        return self.liste("tables")[:TABLES_MAXIMALES]
+        """Les tables situées : la liste détaillée (tables), ou les centres
+        [x, y] de la réponse compacte, avec la forme commune."""
+        if self.liste("tables"):
+            return self.liste("tables")[:TABLES_MAXIMALES]
+
+        centres = self.lecture.get("positions_tables")
+
+        if not isinstance(centres, list):
+            return []
+
+        return [
+            {**self.table_type(), "x": centre[0], "y": centre[1]}
+            for centre in centres[:TABLES_MAXIMALES]
+            if isinstance(centre, list | tuple) and len(centre) == 2
+        ]
+
+    def table_type(self) -> dict:
+        """La forme et les places communes de la réponse compacte."""
+        return {
+            "forme": self.lecture.get("forme_tables"),
+            "places": self.lecture.get("places_par_table")
+        }
 
     def honneur_lu(self) -> dict:
         honneur = self.lecture.get("table_honneur")
@@ -186,7 +206,8 @@ class PlanDepuisPhoto:
 
     def forme_majoritaire(self) -> str:
         formes = Counter(
-            self.forme(table.get("forme")) for table in self.tables_lues()
+            self.forme(table.get("forme"))
+            for table in self.tables_lues() or [self.table_type()]
         )
         formes.pop("", None)
 
@@ -198,7 +219,7 @@ class PlanDepuisPhoto:
     def places_majoritaires(self) -> int:
         places = Counter(
             int(self.nombre(table.get("places"), 2, PLACES_MAXIMALES, 0))
-            for table in self.tables_lues()
+            for table in self.tables_lues() or [self.table_type()]
         )
         places.pop(0, None)
 
@@ -224,25 +245,50 @@ class PlanDepuisPhoto:
 
         return [(nom, trouves[nom]) for nom in ELEMENTS_SALLE if nom in trouves]
 
-    def nombre_tables(self, places: int, places_honneur: int) -> int:
-        lues = len(self.tables_lues())
+    def type_image(self) -> str:
+        type_image = self.sans_accents(self.lecture.get("type_image"))
 
-        if lues:
-            return lues
+        return type_image if type_image in TYPES_IMAGE else "photo"
 
-        # Salle vide sur la photo : autant de tables que d'invités prévus
+    def est_une_photo(self) -> bool:
+        """Sur une photo, le modèle vision compte et situe mal les tables :
+        on n'en garde que le nombre approximatif, jamais la place."""
+        return self.type_image() == "photo"
+
+    def tables_vues(self) -> int:
+        estimees = self.nombre(
+            self.lecture.get("nombre_tables_estime"), 1, TABLES_MAXIMALES, 0
+        )
+
+        return min(TABLES_MAXIMALES, max(len(self.tables_lues()), int(estimees)))
+
+    def tables_pour_les_invites(self, places: int, places_honneur: int) -> int:
+        if not self.nombre_invites:
+            return 0
+
         return min(TABLES_MAXIMALES, tables_necessaires(
             self.nombre_invites, places, places_honneur
         ))
+
+    def nombre_tables(self, places: int, places_honneur: int) -> int:
+        vues = self.tables_vues()
+        necessaires = self.tables_pour_les_invites(places, places_honneur)
+
+        # Une photo montre rarement toutes les tables : au moins assez pour les invités
+        if self.est_une_photo():
+            return max(vues, necessaires, 1)
+
+        # Salle vide sur le plan : autant de tables que d'invités prévus
+        return vues or max(necessaires, 1)
 
     def proposition(self) -> dict:
         """Les réglages que l'organisateur relit avant de valider."""
         places = self.places_majoritaires()
         places_honneur = self.places_honneur()
-        type_image = self.sans_accents(self.lecture.get("type_image"))
+        photo = self.est_une_photo()
 
         return {
-            "type_image": type_image if type_image in TYPES_IMAGE else "photo",
+            "type_image": self.type_image(),
             "largeur_m": round(self.nombre(
                 self.lecture.get("largeur_m"), COTE_MINIMAL_M,
                 COTE_MAXIMAL_M, LARGEUR_PAR_DEFAUT_M
@@ -256,13 +302,15 @@ class PlanDepuisPhoto:
             "places": places,
             "places_honneur": places_honneur,
             "elements": [nom for nom, _ in self.elements_lus()],
-            "tables_situees": sum(
-                1 for table in self.tables_lues() if self.position_lue(table)
+            "tables_vues": self.tables_vues(),
+            "tables_pour_les_invites": self.tables_pour_les_invites(
+                places, places_honneur
             ),
-            "alignable": self.tables_alignees() != self.points_tables(),
+            "tables_situees": 0 if photo else len(self.points_tables()),
+            "alignable": not photo
+            and self.tables_alignees() != self.points_tables(),
             "entree": self.entree(),
-            "couleurs": self.couleurs()
-            if type_image == "photo" else {},
+            "couleurs": self.couleurs() if photo else {},
             "remarques": str(self.lecture.get("remarques") or "").strip()
         }
 
@@ -409,7 +457,7 @@ class PlanDepuisPhoto:
             "elements": elements,
             "positions": self.positions(
                 largeur, profondeur, noms, bool(reglages.get("aligner"))
-            ) if garder_positions else {},
+            ) if garder_positions and not self.est_une_photo() else {},
             "dimensions": {"largeur": largeur, "profondeur": profondeur},
             "entree": entree_valide(reglages.get("entree")),
             "couleurs": {
@@ -430,138 +478,3 @@ class PlanDepuisPhoto:
 
         return surface >= personnes * SURFACE_PAR_PERSONNE_M2
 
-
-class ConsensusLectures:
-    """Plusieurs lectures de la même image, réduites à une seule.
-
-    Le modèle vision ne répond pas toujours pareil : une table de plus,
-    un DJ inventé, l'entrée sur le mauvais mur. On garde ce sur quoi la
-    majorité des lectures s'accorde, et on mesure leur accord.
-    """
-
-    def __init__(self, lectures: list[Any]) -> None:
-        self.lectures = [
-            lecture for lecture in lectures
-            if isinstance(lecture, dict) and lecture
-        ]
-
-    @staticmethod
-    def majoritaire(valeurs: list[Any]) -> Any:
-        return Counter(valeurs).most_common(1)[0][0] if valeurs else None
-
-    def nombres(self, cle: str) -> list[float]:
-        nombres = []
-
-        for lecture in self.lectures:
-            valeur = PlanDepuisPhoto.nombre(lecture.get(cle), 0, 1e6, 0)
-
-            if valeur:
-                nombres.append(valeur)
-
-        return nombres
-
-    def nombre_de_tables(self, lecture: dict) -> int:
-        return len(PlanDepuisPhoto(lecture).tables_lues())
-
-    def reference(self) -> dict:
-        """La lecture qui a le nombre de tables le plus fréquent ; sans
-        majorité (8, 10 et 12), celle du milieu plutôt qu'une extrême."""
-        nombres = [self.nombre_de_tables(lecture) for lecture in self.lectures]
-        nombre = self.majoritaire(nombres)
-
-        if nombres.count(nombre) * 2 <= len(nombres):
-            nombre = sorted(nombres)[(len(nombres) - 1) // 2]
-
-        return self.lectures[nombres.index(nombre)]
-
-    def accord(self) -> float:
-        """La part des lectures d'accord sur le nombre de tables."""
-        if not self.lectures:
-            return 0.0
-
-        nombres = [self.nombre_de_tables(lecture) for lecture in self.lectures]
-
-        return nombres.count(self.majoritaire(nombres)) / len(nombres)
-
-    def concordantes(self) -> bool:
-        """Deux lectures au moins, d'accord sur les tables et l'entrée :
-        inutile d'en demander une de plus."""
-        if len(self.lectures) < 2:
-            return False
-
-        nombres = [self.nombre_de_tables(lecture) for lecture in self.lectures]
-        tolerance = max(1, round(0.1 * median(nombres)))
-        murs = {
-            PlanDepuisPhoto(lecture).entree()["mur"]
-            if PlanDepuisPhoto(lecture).entree()["lue"] else None
-            for lecture in self.lectures
-        }
-
-        return max(nombres) - min(nombres) <= tolerance and len(murs) == 1
-
-    def entree(self) -> dict | None:
-        lues = [
-            (PlanDepuisPhoto.mur(lecture["entree"].get("mur")), lecture["entree"])
-            for lecture in self.lectures
-            if isinstance(lecture.get("entree"), dict)
-        ]
-        murs = [mur for mur, _ in lues if mur]
-        mur = self.majoritaire(murs)
-
-        # Une entrée vue sur un mur différent à chaque lecture n'est pas fiable
-        if murs.count(mur) * 2 <= len(self.lectures):
-            return None
-        positions = [
-            position for autre, entree in lues
-            if autre == mur
-            and (position := PlanDepuisPhoto.fraction(entree.get("position")))
-            is not None
-        ]
-
-        return {"mur": mur, "position": median(positions) if positions else 0.5}
-
-    def elements(self, reference: dict) -> list[dict]:
-        """Les éléments vus par la majorité des lectures."""
-        vus: Counter = Counter()
-        exemples: dict[str, dict] = {}
-
-        for lecture in self.lectures:
-            for nom, entree in PlanDepuisPhoto(lecture).elements_lus():
-                vus[nom] += 1
-                exemples.setdefault(nom, entree)
-
-        dans_la_reference = dict(PlanDepuisPhoto(reference).elements_lus())
-
-        return [
-            {**dans_la_reference.get(nom, exemples[nom]), "nom": nom}
-            for nom in ELEMENTS_SALLE
-            if vus[nom] * 2 > len(self.lectures)
-        ]
-
-    def lecture(self) -> dict:
-        if not self.lectures:
-            return {}
-
-        reference = self.reference()
-        avec_honneur = sum(
-            1 for lecture in self.lectures
-            if PlanDepuisPhoto(lecture).places_honneur()
-        )
-        lecture = {
-            **reference,
-            "type_image": self.majoritaire([
-                PlanDepuisPhoto.sans_accents(autre.get("type_image"))
-                for autre in self.lectures
-            ]),
-            "elements": self.elements(reference),
-            "entree": self.entree()
-        }
-
-        for cle in ("largeur_m", "profondeur_m"):
-            if self.nombres(cle):
-                lecture[cle] = median(self.nombres(cle))
-
-        if avec_honneur * 2 <= len(self.lectures):
-            lecture["table_honneur"] = None
-
-        return lecture

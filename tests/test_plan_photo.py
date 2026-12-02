@@ -8,7 +8,6 @@ from metier.plan_photo import (
     COTE_MAXIMAL_M,
     COTE_MINIMAL_M,
     PLACES_PAR_DEFAUT,
-    ConsensusLectures,
     PlanDepuisPhoto,
 )
 from metier.salle import (
@@ -59,6 +58,8 @@ def test_proposition_lue_sur_un_plan():
         "places": 10,
         "places_honneur": 6,
         "elements": ["Piste de danse", "Bar"],
+        "tables_vues": 3,
+        "tables_pour_les_invites": 0,
         "tables_situees": 3,
         "alignable": False,
         "entree": {"mur": "devant", "position": 0.4, "lue": True},
@@ -131,7 +132,7 @@ def test_dimensions_ramenees_dans_les_limites():
 
 def test_position_hors_de_la_photo_ramenee_au_bord():
     plan = PlanDepuisPhoto({
-        "largeur_m": 10, "profondeur_m": 10,
+        "type_image": "plan", "largeur_m": 10, "profondeur_m": 10,
         "tables": [{"forme": "Ronde", "places": 8, "x": 3, "y": -1}]
     })
 
@@ -263,7 +264,7 @@ def test_disposition_libre_laissee_telle_quelle(points):
 
 def test_aligner_a_la_creation_du_plan():
     lecture = {
-        "largeur_m": 20, "profondeur_m": 20,
+        "type_image": "croquis", "largeur_m": 20, "profondeur_m": 20,
         "tables": [{"forme": "Ronde", "places": 8, "x": x, "y": y} for x, y in PENCHEES]
     }
     plan = PlanDepuisPhoto(lecture)
@@ -276,80 +277,9 @@ def test_aligner_a_la_creation_du_plan():
     assert alignees["Table 1"][0] == alignees["Table 3"][0] == 0.3 * 800
 
 
-def lecture_de(tables, entree=None, elements=(), **autres):
-    return {
-        "tables": [{"forme": "Ronde", "places": 8, "x": 0.5, "y": 0.5}] * tables,
-        "entree": entree, "elements": [{"nom": nom} for nom in elements], **autres
-    }
-
-
-def test_consensus_garde_la_majorite():
-    consensus = ConsensusLectures([
-        lecture_de(10, {"mur": "haut", "position": 0.4}, ["Bar"], largeur_m=20, type_image="photo"),
-        lecture_de(10, {"mur": "haut", "position": 0.6}, ["Bar", "DJ"], largeur_m=30, type_image="photo"),
-        lecture_de(8, {"mur": "bas"}, [], largeur_m=22, type_image="plan"),
-        None, {}
-    ])
-    lecture = consensus.lecture()
-    proposition = PlanDepuisPhoto(lecture).proposition()
-
-    assert proposition["nombre_tables"] == 10
-    assert proposition["largeur_m"] == 22
-    assert proposition["entree"] == {"mur": "fond", "position": 0.5, "lue": True}
-    # Le DJ n'a été vu qu'une fois sur trois : il est écarté
-    assert proposition["elements"] == ["Bar"]
-    assert proposition["type_image"] == "photo"
-    assert consensus.accord() == pytest.approx(2 / 3)
-
-
-def test_sans_majorite_le_nombre_du_milieu():
-    consensus = ConsensusLectures([lecture_de(8), lecture_de(12), lecture_de(10)])
-
-    assert len(consensus.lecture()["tables"]) == 10
-    assert consensus.accord() == pytest.approx(1 / 3)
-
-
-def test_entree_vue_par_une_minorite_ignoree():
-    lecture = ConsensusLectures([
-        lecture_de(4, {"mur": "gauche"}), lecture_de(4), lecture_de(4)
-    ]).lecture()
-
-    assert PlanDepuisPhoto(lecture).entree()["lue"] is False
-
-
-def test_consensus_sans_lecture():
-    consensus = ConsensusLectures([None, "texte"])
-
-    assert consensus.lecture() == {} and consensus.accord() == 0
-
-
-def test_lectures_concordantes_pas_besoin_d_une_troisieme():
-    assert ConsensusLectures([
-        lecture_de(10, {"mur": "bas"}), lecture_de(11, {"mur": "bas"})
-    ]).concordantes()
-
-
-@pytest.mark.parametrize("lectures", [
-    [lecture_de(10, {"mur": "bas"})],
-    [lecture_de(6, {"mur": "bas"}), lecture_de(12, {"mur": "bas"})],
-    [lecture_de(10, {"mur": "bas"}), lecture_de(10, {"mur": "gauche"})],
-    [lecture_de(10, {"mur": "bas"}), lecture_de(10)]
-])
-def test_lectures_en_desaccord(lectures):
-    assert not ConsensusLectures(lectures).concordantes()
-
-
-def test_entree_vue_sur_deux_murs_differents_ignoree():
-    lecture = ConsensusLectures([
-        lecture_de(4, {"mur": "gauche"}), lecture_de(4, {"mur": "bas"}), lecture_de(4)
-    ]).lecture()
-
-    assert PlanDepuisPhoto(lecture).entree()["lue"] is False
-
-
 def test_redresser_avec_une_table_d_honneur():
     lecture = {
-        "largeur_m": 20, "profondeur_m": 20, "table_honneur": {"places": 6, "x": 0.5, "y": 0.05},
+        "type_image": "croquis", "largeur_m": 20, "profondeur_m": 20, "table_honneur": {"places": 6, "x": 0.5, "y": 0.05},
         "tables": [{"forme": "Ronde", "places": 8, "x": x, "y": y} for x, y in PENCHEES]
     }
     plan = PlanDepuisPhoto(lecture)
@@ -357,3 +287,69 @@ def test_redresser_avec_une_table_d_honneur():
 
     assert positions["Table d'honneur"] == [400.0, 40.0]
     assert len(positions) == 11
+
+
+PHOTO = {
+    "type_image": "photo", "largeur_m": 24, "profondeur_m": 18,
+    "tables": [{"forme": "Ronde", "places": 10, "x": 0.2, "y": 0.3}] * 3,
+    "nombre_tables_estime": 5,
+    "table_honneur": {"places": 6, "x": 0.8, "y": 0.5},
+    "elements": [{"nom": "DJ", "x": 0.9, "y": 0.9}],
+    "entree": {"mur": "bas", "position": 0.5},
+    "couleurs": {"nappe": "#F1E6F3", "accent": "#E2B8F7"}
+}
+
+
+def test_sur_une_photo_les_tables_sont_disposees_par_aurore():
+    plan = PlanDepuisPhoto(PHOTO)
+    proposition = plan.proposition()
+    salle = plan.salle(proposition)
+
+    assert plan.est_une_photo()
+    assert salle["positions"] == {}
+    assert proposition["tables_situees"] == 0 and not proposition["alignable"]
+    # Ce que la photo montre de fiable est gardé
+    assert proposition["elements"] == ["DJ"]
+    assert proposition["places_honneur"] == 6
+    assert salle["entree"] == {"mur": "devant", "position": 0.5}
+    assert proposition["couleurs"] == {"nappe": "#F1E6F3", "accent": "#E2B8F7"}
+
+
+def test_photo_le_nombre_estime_compte_les_tables_cachees():
+    assert PlanDepuisPhoto(PHOTO).proposition()["nombre_tables"] == 5
+
+
+def test_photo_au_moins_assez_de_tables_pour_les_invites():
+    proposition = PlanDepuisPhoto(PHOTO, nombre_invites=126).proposition()
+
+    assert proposition["tables_vues"] == 5
+    assert proposition["tables_pour_les_invites"] == 12
+    assert proposition["nombre_tables"] == 12
+
+
+def test_un_plan_garde_le_nombre_de_tables_dessinees():
+    plan = {**LECTURE, "nombre_tables_estime": 40}
+
+    assert PlanDepuisPhoto(plan, nombre_invites=500).proposition()["nombre_tables"] == 40
+    assert PlanDepuisPhoto(LECTURE, nombre_invites=500).proposition()["nombre_tables"] == 3
+
+
+def test_reponse_compacte_lue():
+    plan = PlanDepuisPhoto({
+        "type_image": "plan", "largeur_m": 20, "profondeur_m": 10,
+        "forme_tables": "rectangulaire", "places_par_table": 6, "nombre_tables_estime": 2,
+        "positions_tables": [[0.25, 0.5], [0.75, 0.5], "rien", [1]]
+    })
+    proposition = plan.proposition()
+
+    assert (proposition["forme"], proposition["places"], proposition["nombre_tables"]) == ("Rectangulaire", 6, 2)
+    assert plan.salle(proposition)["positions"] == {"Table 1": [200.0, 200.0], "Table 2": [600.0, 200.0]}
+
+
+def test_photo_compacte_sans_positions():
+    proposition = PlanDepuisPhoto({
+        "type_image": "photo", "forme_tables": "ronde", "places_par_table": 10,
+        "nombre_tables_estime": 14, "positions_tables": []
+    }).proposition()
+
+    assert (proposition["forme"], proposition["places"], proposition["nombre_tables"]) == ("Ronde", 10, 14)

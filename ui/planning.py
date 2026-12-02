@@ -24,7 +24,7 @@ from metier.jour_j import (
     personnes,
 )
 from metier.messages import fiche_publique
-from metier.plan_photo import COTE_MAXIMAL_M, COTE_MINIMAL_M, TABLES_MAXIMALES, TYPES_IMAGE, ConsensusLectures, PlanDepuisPhoto
+from metier.plan_photo import COTE_MAXIMAL_M, COTE_MINIMAL_M, TABLES_MAXIMALES, TYPES_IMAGE, PlanDepuisPhoto
 from metier.rgpd import recap_anonyme, recap_sans_sante, recoit_donnees_sante, sante_partageable
 from metier.salle import EMPLACEMENTS, MARGE, UNITES_PAR_METRE, chevauchements, couleurs_salle, disposer, tables_necessaires
 from metier.salle import emplacement as emplacement_dans_la_salle
@@ -281,30 +281,17 @@ class VuePlanning(Vue):
 
 
     def lire_photo_salle(self, contenu):
-        agent = self.ctx.agent
-
-        with st.spinner("AURORE lit la photo de la salle, deux fois pour comparer…"):
+        with st.spinner("AURORE lit l'image de la salle…"):
             try:
-                lectures = agent.lire_plan_salle_plusieurs_fois(contenu, ELEMENTS_SALLE, FORMES_TABLE)
+                lecture = self.ctx.agent.lire_plan_salle(contenu, ELEMENTS_SALLE, FORMES_TABLE)
             except OSError:
-                lectures = []
-
-        # Deux lectures en désaccord : une troisième départage (Groq limite les images par minute)
-        if lectures and not ConsensusLectures(lectures).concordantes():
-            with st.spinner("Les deux lectures diffèrent : AURORE relit la photo pour trancher…"):
-                lectures += agent.lire_plan_salle_plusieurs_fois(contenu, ELEMENTS_SALLE, FORMES_TABLE, essais=1)
-
-        consensus = ConsensusLectures(lectures)
-
-        lecture = consensus.lecture()
+                lecture = {}
 
         if not lecture:
             st.warning("AURORE n'a pas réussi à lire cette image. Essayez une photo plus nette ou un plan vu de dessus.", icon=":material/image_not_supported:")
             return
 
-        st.session_state.salle_photo = {
-            "dossier": st.session_state.get("dossier_actif"), "lecture": lecture, "image": contenu, "accord": consensus.accord()
-        }
+        st.session_state.salle_photo = {"dossier": st.session_state.get("dossier_actif"), "lecture": lecture, "image": contenu}
         st.rerun()
 
 
@@ -350,10 +337,15 @@ class VuePlanning(Vue):
         if proposition["remarques"]:
             reglages.caption(f":material/visibility: {proposition['remarques']}")
 
-        if lecture.get("accord", 1) < 1:
-            reglages.warning(
-                "Les lectures de l'image ne sont pas toutes d'accord sur le nombre de tables : comparez bien avec la photo.",
-                icon=":material/compare:"
+        if plan.est_une_photo():
+            vues, utiles = proposition["tables_vues"], proposition["tables_pour_les_invites"]
+            nombre = f"environ {pluriel(vues, 'table')}" if vues else "aucune table"
+            besoin = f", il en faut {utiles} pour vos invités" if utiles > vues else ""
+            reglages.info(
+                f"Sur une photo, AURORE voit {nombre}{besoin}. Elle reprend la forme des tables, les éléments, "
+                "l'entrée et les couleurs, mais dispose les tables elle-même : la perspective ne permet pas de les "
+                "situer exactement. Pour un placement fidèle, envoyez un plan vu de dessus, même dessiné à la main.",
+                icon=":material/photo_camera:"
             )
 
         if not PlanDepuisPhoto.surface_suffisante(proposition):
@@ -392,14 +384,14 @@ class VuePlanning(Vue):
                     "accent": droite.color_picker("Fleurs et détails (vus sur la photo)", proposition["couleurs"].get("accent", actuelles["accent"]))
                 }
             situees = proposition["tables_situees"]
-            garder = st.checkbox(
-                f"Placer les tables comme sur la photo ({pluriel(situees, 'table située', 'tables situées')})" if situees
-                else "Placer les éléments comme sur la photo",
+            garder = not plan.est_une_photo() and st.checkbox(
+                f"Placer les tables comme sur le plan ({pluriel(situees, 'table située', 'tables situées')})" if situees
+                else "Placer les éléments comme sur le plan",
                 value=True
             )
             aligner = proposition["alignable"] and st.checkbox(
                 "Aligner les tables en rangées droites", value=True,
-                help="Corrige la perspective d'une photo : une rangée qui s'éloigne semble pencher et se resserrer."
+                help="Redresse les rangées d'un croquis tracé à main levée."
             )
 
             if st.form_submit_button("Créer ce plan", type="primary", icon=":material/view_in_ar:"):

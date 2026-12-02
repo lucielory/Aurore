@@ -13,6 +13,9 @@ MARGE = 30
 
 ALLEE = 70
 
+# Des allées de plus en plus serrées (1,75 m, 1,25 m, 0,9 m) pour faire tenir les tables dans une salle donnée
+ALLEES = (ALLEE, 50, 36)
+
 LARGEUR_PAR_PLACE = 24
 
 COTE_TABLE = 48
@@ -70,13 +73,29 @@ def poser(element: dict, x: float, y: float) -> dict:
     return {**element, "x": x, "y": y}
 
 
-def poser_tables(tables: list[dict], debut: float, largeur: float = LARGEUR_SALLE) -> tuple[list[dict], float]:
+def pas_des_tables(tables: list[dict], allee: float) -> tuple[float, float]:
+    return max(table["largeur"] for table in tables) + allee, max(table["profondeur"] for table in tables) + allee
+
+
+def poser_tables(
+    tables: list[dict], debut: float, largeur: float = LARGEUR_SALLE, fin: float | None = None, cotes: bool = True
+) -> tuple[list[dict], float]:
+    """Les tables en rangées, à partir de debut. Dans une salle aux dimensions connues (fin), les allées se resserrent
+    jusqu'à ce que toutes les rangées tiennent avant le mur de l'entrée."""
     if not tables:
         return [], debut
 
-    pas_x = max(table["largeur"] for table in tables) + ALLEE
-    pas_y = max(table["profondeur"] for table in tables) + ALLEE
-    colonnes = max(1, int((largeur - 4 * MARGE - 2 * ALLEE) // pas_x))
+    # Le buffet et le bar occupent les côtés : on leur garde la place
+    reserve = 4 * MARGE + 2 * ALLEE if cotes else 2 * MARGE
+
+    for allee in ALLEES if fin is not None else ALLEES[:1]:
+        pas_x, pas_y = pas_des_tables(tables, allee)
+        colonnes = max(1, int((largeur - reserve) // pas_x))
+        rangs = -(-len(tables) // colonnes)
+
+        if fin is None or rangs * pas_y <= fin - debut:
+            break
+
     posees = []
 
     for index, table in enumerate(tables):
@@ -85,10 +104,12 @@ def poser_tables(tables: list[dict], debut: float, largeur: float = LARGEUR_SALL
         x = largeur / 2 + (colonne - (dans_le_rang - 1) / 2) * pas_x
         posees.append(poser(table, x, debut + pas_y * (rang + 0.5)))
 
-    return posees, debut + pas_y * -(-len(tables) // colonnes)
+    return posees, debut + pas_y * rangs
 
 
-def disposition_automatique(tables: list[dict], elements: list[dict], largeur: float = LARGEUR_SALLE) -> tuple[list[dict], float]:
+def disposition_automatique(
+    tables: list[dict], elements: list[dict], largeur: float = LARGEUR_SALLE, profondeur_cible: float | None = None
+) -> tuple[list[dict], float]:
     par_nom = {element["nom"]: element for element in elements}
     posees = []
     y: float = MARGE + 45
@@ -109,8 +130,11 @@ def disposition_automatique(tables: list[dict], elements: list[dict], largeur: f
     if {"Piste de danse", "DJ", "Gâteau"} & par_nom.keys():
         y += 140
 
-    rangees, y = poser_tables([table for table in tables if not table["honneur"]], y, largeur)
     devant = 80 if {"Arche", "Photobooth"} & par_nom.keys() else 0
+    fin = profondeur_cible - MARGE - devant if profondeur_cible else None
+    rangees, y = poser_tables(
+        [table for table in tables if not table["honneur"]], y, largeur, fin, bool({"Buffet", "Bar"} & par_nom.keys())
+    )
     profondeur = max(PROFONDEUR_MINIMALE, y + 2 * MARGE + devant)
 
     for nom, x in [("Buffet", MARGE + 25), ("Bar", largeur - MARGE - 25)]:
@@ -164,7 +188,7 @@ def disposer(salle: dict, repartition: dict[str, list[dict]]) -> dict:
     # Salle lue sur une photo : ses vraies dimensions ; sinon une salle standard qui s'agrandit selon les tables
     dimensions = salle.get("dimensions") or {}
     largeur = dimensions.get("largeur") or LARGEUR_SALLE
-    objets, profondeur = disposition_automatique(tables, elements, largeur)
+    objets, profondeur = disposition_automatique(tables, elements, largeur, dimensions.get("profondeur"))
     profondeur = dimensions.get("profondeur") or profondeur
     positions = salle.get("positions", {})
     places = []
