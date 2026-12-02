@@ -7,6 +7,9 @@ from ui.contexte import Vue
 from ui.web import ciel
 
 
+CLE_CLOCHE = "cloche_liste"
+
+
 def afficher_ciel(bascule):
     ciel(key="ciel", data={"bascule": bascule})
 
@@ -31,15 +34,24 @@ class VueBarre(Vue):
 
 
     @staticmethod
-    def afficher_cloche(a_faire):
-        with st.popover(str(len(a_faire)) if a_faire else "", icon=":material/notifications:", help="Dossiers à traiter"):
+    def ouvrir_depuis_cloche(dossier_id, onglet):
+        # La liste se referme : sinon elle reste ouverte par-dessus le dossier choisi
+        st.session_state[CLE_CLOCHE] = False
+        ouvrir_dossier(dossier_id, onglet)
+
+
+    def afficher_cloche(self, a_faire):
+        with st.popover(
+            str(len(a_faire)) if a_faire else "", icon=":material/notifications:", help="Dossiers à traiter",
+            key=CLE_CLOCHE, on_change="rerun"
+        ):
             if not a_faire:
                 design.vide("Rien en attente.")
 
             for element in a_faire:
                 st.button(
                     element["dossier"], key=f"cloche_{element['dossier_id']}", type="tertiary",
-                    on_click=ouvrir_dossier, args=(element["dossier_id"], "fiche" if element["a_definir"] else "messages")
+                    on_click=self.ouvrir_depuis_cloche, args=(element["dossier_id"], "fiche" if element["a_definir"] else "messages")
                 )
 
 

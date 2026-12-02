@@ -111,8 +111,10 @@ class InterfaceUtilisateur(Vue):
         if onglet != "messages" or not self.ctx.dossier_id:
             return ""
 
-        a_valider = len(self.ctx.messagerie.par_statut(*MODIFIABLES))
-        return f" `{a_valider}`" if a_valider else ""
+        # Le même total que le bandeau « Messages » : à préparer, à valider et validés à envoyer
+        dossier = next((element for element in self.ctx.synthese["a_faire"] if element["dossier_id"] == self.ctx.dossier_id), {})
+        total = sum(dossier.get(cle, 0) for cle in ("a_preparer", "relances", "a_valider", "a_envoyer"))
+        return f" `{total}`" if total else ""
 
 
     def afficher_navigation(self):

@@ -456,6 +456,20 @@ body:has(.st-key-cloche [aria-expanded="true"]) [role="tooltip"]:has([data-testi
 
 .stApp:has([data-testid="stExpandSidebarButton"]) .st-key-saisie { left: 40px; }
 
+/* Pendant la réponse : la question envoyée et l'attente s'empilent au-dessus de la saisie, pas dessous */
+
+.st-key-saisie { flex-direction: column-reverse; }
+
+.st-key-question-en-attente [data-testid="stChatMessage"],
+.st-key-saisie [data-testid="stSpinner"] {
+    width: fit-content;
+    max-width: 100%;
+    padding: 8px 16px;
+    border-radius: var(--rayon-m);
+    background: var(--surface);
+    box-shadow: var(--ombre-2);
+}
+
 .st-key-saisie [data-testid="stChatInput"] > div {
     position: relative;
     min-height: 56px;

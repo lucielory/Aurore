@@ -58,13 +58,26 @@ class VueDiscussion(Vue):
     def envoyer_message(self, profil, demande, image):
         st.session_state.pop("message_echoue", None)
 
-        with st.spinner("AURORE regarde votre photo…" if image else "AURORE réfléchit…"):
-            self.ctx.agent.demander(demande, profil, self.ctx.outils, image)
+        attente = st.empty()
 
-        st.session_state.version_invites += 1
+        # La question reste visible pendant qu'AURORE répond, puis rejoint la conversation
+        with attente.container(key="question-en-attente"), st.chat_message("user"):
+            if image:
+                st.image(image, width=280)
 
-        if profil == ORGANISATEUR and not self.ctx.outils.documents_lus:
-            self.mettre_a_jour_fiche()
+            if demande:
+                st.markdown(demande)
+
+        try:
+            with st.spinner("AURORE regarde votre photo…" if image else "AURORE réfléchit…"):
+                self.ctx.agent.demander(demande, profil, self.ctx.outils, image)
+
+            st.session_state.version_invites += 1
+
+            if profil == ORGANISATEUR and not self.ctx.outils.documents_lus:
+                self.mettre_a_jour_fiche()
+        finally:
+            attente.empty()
 
 
     def mettre_a_jour_fiche(self):

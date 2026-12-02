@@ -1,4 +1,5 @@
 import io
+import re
 from datetime import date
 from html import escape
 from pathlib import Path
@@ -16,6 +17,7 @@ from donnees.fiche_evenement import FicheEvenement
 from donnees.stockage import charger_donnees
 from llm.agent import AgentConversation
 from metier.acces import LiensAcces
+from metier.accueil import synthese
 from metier.achats_salle import POSTE_BUDGET
 from metier.budget import Budget
 from metier.documents import Documents
@@ -26,6 +28,7 @@ from metier.jour_j import JourJ, creer_tables
 from metier.prestataires import Annuaire, Carnet
 from metier.salle import tables_necessaires
 from textes import LIBELLES_PROFIL, LIBELLES_SECTIONS, ONGLETS, PAGES_SANS_DOSSIER
+from ui.barre import CLE_CLOCHE
 from ui.commun import ESPACES
 from ui.commun import pages_du_menu as menu_attendu
 from ui.design import sans_icone
@@ -601,3 +604,32 @@ def test_la_page_statistiques_s_affiche_et_l_avancement_est_dans_l_entete():
     assert any("Avancement" in texte.value for texte in organisateur.markdown)
     assert "Honoraires convenus (€)" in [champ.label for champ in organisateur.number_input]
     assert "statistiques" not in pages_du_menu(organisateur)
+
+
+def test_le_badge_messages_compte_comme_le_bandeau():
+    page, dossier_id = ecran_du_mariage(onglet="fiche")
+    page.run()
+    dossier = next(element for element in synthese()["a_faire"] if element["dossier_id"] == dossier_id)
+    total = sum(dossier[cle] for cle in ("a_preparer", "relances", "a_valider", "a_envoyer"))
+
+    assert not page.exception
+    assert total > 1
+    assert page.button(key="menu_messages").label.endswith(f"`{total}`")
+
+
+def test_choisir_un_dossier_dans_la_cloche_referme_la_liste():
+    page = nouvelle_page().run()
+    dossier = synthese()["a_faire"][0]
+    page.button(key=f"cloche_{dossier['dossier_id']}").click().run()
+
+    assert not page.exception
+    assert page.session_state["dossier_actif"] == dossier["dossier_id"]
+    assert page.session_state[CLE_CLOCHE] is False
+
+
+def test_les_budgets_des_statistiques_groupent_les_milliers():
+    page = nouvelle_page(onglet="statistiques").run()
+    budgets = list(page.dataframe[0].value["Budget prévu"])
+
+    assert not page.exception
+    assert all(budget.endswith(" €") and not re.search(r"\d{4}", budget) for budget in budgets)

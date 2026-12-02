@@ -54,13 +54,13 @@ class VueStatistiques(Vue):
                 "Client": client["noms"], "Événement": client["type"], "Date": date_lisible(client["date"]) or "À définir",
                 "Délai": jours_lisibles(client["jours"]), "Avancement": client["avancement"], "Attendu": client["attendu"],
                 "État": client["etat"],
-                "Budget prévu": client["prevu"], "Engagé": client["engage"], "Engagé (%)": client["taux_engage"]
+                # Montants en texte : le format de colonne ne sait pas grouper les milliers (« 15 000 € »)
+                "Budget prévu": montant(client["prevu"]), "Engagé": montant(client["engage"]), "Engagé (%)": client["taux_engage"]
             } for client in lignes]),
             column_config={
                 "Avancement": st.column_config.ProgressColumn("Avancement", min_value=0, max_value=100, format="%d %%"),
                 "Attendu": st.column_config.NumberColumn("Attendu", format="%d %%", help="Avancement normal pour ce délai"),
-                "Budget prévu": st.column_config.NumberColumn("Budget prévu", format="%d €"),
-                "Engagé": st.column_config.NumberColumn("Engagé", format="%d €", help="Total des factures et acomptes enregistrés"),
+                "Engagé": st.column_config.TextColumn("Engagé", help="Total des factures et acomptes enregistrés"),
                 "Engagé (%)": st.column_config.ProgressColumn("Engagé (%)", min_value=0, max_value=100, format="%d %%")
             },
             hide_index=True, width="stretch"
