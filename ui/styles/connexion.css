@@ -1,4 +1,4 @@
-/* Page de connexion : logo, phrase d'accueil et carte du mot de passe, sur le ciel */
+/* Page de connexion : logo, choix Organisateur ou Client, puis mot de passe ou code d'accès, sur le ciel */
 
 .st-key-connexion-page {
     width: 100%;
@@ -23,6 +23,13 @@
     margin-top: 10px;
     text-align: center;
 }
+
+.st-key-connexion-page .st-key-role_connexion {
+    align-self: center;
+    width: auto;
+}
+
+.st-key-connexion-page .st-key-role_connexion [data-testid="stWidgetLabel"] { justify-content: center; }
 
 .st-key-connexion-page [data-testid="stForm"] {
     padding: 26px 28px 28px;

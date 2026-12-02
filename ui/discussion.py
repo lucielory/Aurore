@@ -9,7 +9,6 @@ from textes import (
     AVERTISSEMENT,
     ERREUR_FICHE,
     RACCOURCIS_CLIENTS,
-    RACCOURCIS_PRESTATAIRE,
     TEXTES_INDICATIFS,
     message_erreur,
 )
@@ -130,7 +129,7 @@ class VueDiscussion(Vue):
             if not historique:
                 self.afficher_accueil(profil)
 
-            composants.afficher_boutons_messages("raccourcis", RACCOURCIS_PRESTATAIRE if self.ctx.prestataire else RACCOURCIS_CLIENTS)
+            composants.afficher_boutons_messages("raccourcis", RACCOURCIS_CLIENTS)
         elif not historique:
             design.vide("Écrivez à AURORE en bas de page : elle répond ici et garde le fil de vos échanges.", "Aucune discussion pour l'instant")
 

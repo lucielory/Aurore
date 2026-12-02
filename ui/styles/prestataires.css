@@ -7,27 +7,6 @@
     line-height: 1.55;
 }
 
-/* En-tête de section : titre à gauche, ajouts à droite */
-
-.stApp .st-key-presta-tete {
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 16px;
-    margin-top: 18px;
-}
-
-.stApp .st-key-presta-tete > [data-testid="stElementContainer"]:first-child {
-    flex: 1;
-    min-width: 260px;
-}
-
-.stApp .st-key-presta-actions {
-    width: auto;
-    flex: none;
-    margin-left: auto;
-    gap: 8px;
-}
-
 /* Grille de cartons */
 
 .stApp [class*="st-key-presta-grille"] {
@@ -159,11 +138,6 @@
     .stApp [class*="st-key-presta-grille"] { grid-template-columns: 1fr; }
 
     .stApp [class*="st-key-carte-presta-"] { padding: 20px 18px; }
-
-    .stApp .st-key-presta-actions {
-        width: 100%;
-        flex-wrap: wrap;
-    }
 
     .stApp [class*="st-key-presta-statut-"] > [data-testid="stElementContainer"]:last-child { width: 100%; }
 

@@ -642,7 +642,7 @@
     font-size: 14px;
 }
 
-/* Frise du déroulé (planning et espace prestataire) */
+/* Frise du déroulé du jour J */
 
 .stApp .frise {
     position: relative;
@@ -762,13 +762,6 @@
     color: var(--dorure-2);
     font-size: 14px;
     font-weight: 500;
-}
-
-.frise .concerne .heure { color: var(--dorure-1); }
-
-.frise .concerne .noeud {
-    border-color: var(--dorure-1);
-    background: var(--dorure-1);
 }
 
 .frise .repere .heure { font-size: 16px; }

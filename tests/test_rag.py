@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from fpdf import FPDF
 
-from config.profils import CLIENTS, PRESTATAIRE
+from config.profils import CLIENTS
 from donnees.stockage import Emplacement
 from llm.outils import OUTILS, OUTILS_PAR_ESPACE, Outils
 from llm.rag.atomic_question_agent import MAX_QUESTIONS, AtomicQuestionAgent
@@ -192,8 +192,7 @@ def test_aucune_ecriture_possible_apres_lecture_d_un_document():
 
 
 def test_documents_reserves_a_l_organisateur():
-    for espace in (CLIENTS, PRESTATAIRE):
-        assert "chercher_documents" not in OUTILS_PAR_ESPACE[espace]
+    assert "chercher_documents" not in OUTILS_PAR_ESPACE[CLIENTS]
 
 
 def test_documents_ajout_doublon_suppression(tmp_path):
