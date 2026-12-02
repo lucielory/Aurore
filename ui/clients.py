@@ -57,24 +57,24 @@ class VueClients(Vue):
         design.grand_titre("Clients", intro="Tous vos dossiers. Ouvrez-en un pour voir sa fiche, son planning et ses prestataires.")
         aujourd_hui = date.today()
 
-        recherche_col, periode_col = st.columns([3, 2], vertical_alignment="bottom")
-        recherche = recherche_col.text_input("Rechercher un client", placeholder="Nom, lieu, type d'événement…")
-        periode = periode_col.segmented_control("Période", PERIODES, default=PERIODES[0], key="periode_clients") or PERIODES[0]
-
-        dossiers = [
-            dossier for dossier in self.ctx.dossiers.values()
-            if correspond(dossier, recherche) and periode in ("Tous", periode_du_dossier(dossier, aujourd_hui))
-        ]
+        with design.carte("clients-filtres"):
+            recherche_col, periode_col = st.columns([3, 2], vertical_alignment="bottom")
+            recherche = recherche_col.text_input("Rechercher un client", placeholder="Nom, lieu, type d'événement…")
+            periode = periode_col.segmented_control("Période", PERIODES, default=PERIODES[0], key="periode_clients") or PERIODES[0]
+            dossiers = [
+                dossier for dossier in self.ctx.dossiers.values()
+                if correspond(dossier, recherche) and periode in ("Tous", periode_du_dossier(dossier, aujourd_hui))
+            ]
+            st.caption(pluriel(len(dossiers), "dossier"))
 
         if periode == "Passés":
             dossiers.reverse()
 
-        st.caption(pluriel(len(dossiers), "dossier"))
-
         if not dossiers:
             design.vide("Aucun client ne correspond.")
-
-        for dossier in dossiers:
-            self.afficher_client(dossier, aujourd_hui)
+        else:
+            with design.carte("clients"):
+                for dossier in dossiers:
+                    self.afficher_client(dossier, aujourd_hui)
 
         st.button("Nouveau dossier", icon=":material/add:", key="nouveau_depuis_clients", on_click=ouvrir_nouveau_dossier)

@@ -1,0 +1,167 @@
+/* Jetons : chaque couleur porte sa valeur de jour puis sa valeur de nuit (light-dark suit le thème Streamlit). */
+
+:root {
+    color-scheme: dark;
+
+    --fond: light-dark(#F3F7FB, #0D1220);
+    --surface: light-dark(#FDFEFF, #161D2D);
+    --puits: light-dark(#ECF1F7, #1B2336);
+    --selection: light-dark(#E2E7F2, #232D44);
+    --creux: light-dark(#ECF1F7, #111829);
+    --releve: light-dark(#FDFEFF, #232D44);
+    --champ: light-dark(#ECF1F7, #0D1220);
+    --champ-survol: light-dark(#E2E7F2, #111829);
+    --papier-plan: light-dark(#FDFEFF, #111829);
+    --salle-soiree: #111829;
+    --voile: light-dark(rgb(243 247 251 / 0.82), rgb(13 18 32 / 0.72));
+    --voile-tiroir: light-dark(rgb(25 34 57 / 0.32), rgb(4 6 12 / 0.6));
+
+    --encre: light-dark(#192239, #F3EDE0);
+    --encre-2: light-dark(#454D61, #CBC8D8);
+    --encre-3: light-dark(#596072, #A9AAC4);
+    --filet: light-dark(rgb(25 34 57 / 0.08), rgb(225 215 255 / 0.10));
+    --filet-2: light-dark(rgb(25 34 57 / 0.16), rgb(225 215 255 / 0.18));
+
+    --dorure-1: light-dark(#097557, #7CF0C5);
+    --dorure-2: light-dark(#AA3D6C, #FFA3C4);
+    --dorure-3: light-dark(#8E5A14, #F2CF7E);
+    --dorure-4: light-dark(#0E6E6A, #86E3EC);
+    --dorure-5: light-dark(#AA3D6C, #FFB38A);
+    --reflet: light-dark(rgb(255 252 240 / 0.38), rgb(255 255 255 / 0.55));
+    --pastel-1: light-dark(#9EDFC9, #3FBF98);
+    --pastel-2: light-dark(#F4B6C6, #D9719A);
+    --pastel-3: light-dark(#F0D292, #D7AE55);
+    --pastel-4: light-dark(#A9DDE2, #4FB8C4);
+
+    --danger: light-dark(#B33426, #E8907A);
+    --attention: light-dark(#8E5A14, #D9B26F);
+    --ok: light-dark(#14744D, #7FDFB0);
+    --info: light-dark(#355DA9, #A2C2FF);
+    --focus: light-dark(#097557, #FF9EC0);
+
+    --bouton: light-dark(#192239, #F3EDE0);
+    --bouton-encre: light-dark(#FDFEFF, #0E1530);
+    --carton: light-dark(#141B2B, #F0E7D6);
+    --carton-encre: light-dark(#F3EDE0, #1C2140);
+    --carton-encre-2: light-dark(#CBC8D8, #454A68);
+    --carton-encre-3: light-dark(#ABAAC2, #5E617B);
+    --lueur-1: light-dark(rgb(124 240 197 / 0.75), rgb(124 240 197 / 0.35));
+    --lueur-2: light-dark(rgb(255 163 196 / 0.55), rgb(255 163 196 / 0.3));
+
+    --ombre-teinte: light-dark(oklch(0.255 0.045 268 / 0.06), rgb(0 0 0 / 0.25));
+    --ombre-1:
+        0 0 0 1px light-dark(oklch(0.255 0.045 268 / 0.04), transparent),
+        0 1px 2px var(--ombre-teinte),
+        0 6px 16px -8px light-dark(oklch(0.255 0.045 268 / 0.12), transparent),
+        0 8px 22px -8px light-dark(transparent, rgb(0 0 0 / 0.55));
+    --ombre-2:
+        0 1px 2px var(--ombre-teinte),
+        0 12px 28px -12px light-dark(oklch(0.30 0.06 262 / 0.18), transparent),
+        0 32px 60px -28px light-dark(oklch(0.30 0.06 262 / 0.22), transparent),
+        0 26px 50px -20px light-dark(transparent, rgb(0 0 0 / 0.7));
+
+    --ombre-carton-1:
+        drop-shadow(0 1px 1px var(--ombre-teinte))
+        drop-shadow(0 6px 8px light-dark(oklch(0.255 0.045 268 / 0.10), rgb(0 0 0 / 0.45)));
+    --ombre-carton-2:
+        drop-shadow(0 1px 2px var(--ombre-teinte))
+        drop-shadow(0 16px 22px light-dark(oklch(0.30 0.06 262 / 0.16), rgb(0 0 0 / 0.6)));
+
+    --police-titre: "Josefin Sans", "Rubik", system-ui, sans-serif;
+    --police-texte: "Rubik", system-ui, sans-serif;
+    --rayon-xs: 6px;
+    --rayon-s: 10px;
+    --rayon-m: 14px;
+    --rayon-l: 22px;
+    --sortie: cubic-bezier(0.16, 1, 0.3, 1);
+    --menu: 256px;
+    --largeur-page: 1180px;
+    --dorure: linear-gradient(118deg, var(--dorure-1) 0%, var(--dorure-3) 16%, var(--dorure-2) 32%, var(--dorure-4) 48%, var(--dorure-1) 64%, var(--dorure-5) 80%, var(--dorure-3) 100%);
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+
+html,
+body { background: var(--fond); }
+
+::selection {
+    background: color-mix(in srgb, var(--dorure-2) 28%, transparent);
+    color: var(--encre);
+}
+
+:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+/* Ciel animé et grain de papier, posés sous l'application */
+
+.aurore-ciel,
+.aurore-grain {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+}
+
+.aurore-grain {
+    opacity: 0.4;
+    mix-blend-mode: screen;
+    background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27220%27 height=%27220%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%27.85%27 numOctaves=%273%27 stitchTiles=%27stitch%27/%3E%3CfeColorMatrix values=%270 0 0 0 .8  0 0 0 0 .82  0 0 0 0 .95  0 0 0 .32 0%27/%3E%3C/filter%3E%3Crect width=%27100%%27 height=%27100%%27 filter=%27url(%23n)%27/%3E%3C/svg%3E");
+}
+
+:root[data-theme="light"] .aurore-grain {
+    opacity: 0.035;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27220%27 height=%27220%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%27.65%27 numOctaves=%273%27 stitchTiles=%27stitch%27/%3E%3CfeColorMatrix values=%270 0 0 0 .45  0 0 0 0 .4  0 0 0 0 .33  0 0 0 .5 0%27/%3E%3C/filter%3E%3Crect width=%27100%%27 height=%27100%%27 filter=%27url(%23n)%27/%3E%3C/svg%3E");
+}
+
+/* Bascule jour / nuit : la nouvelle lumière s'ouvre en cercle depuis le bouton */
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+::view-transition-new(root) { animation: aube 0.7s var(--sortie); }
+
+@keyframes aube {
+    from { clip-path: circle(0 at var(--aube-x) var(--aube-y)); }
+    to { clip-path: circle(var(--aube-rayon) at var(--aube-x) var(--aube-y)); }
+}
+
+/* Typographie commune */
+
+.dorure-texte {
+    background-image: var(--dorure);
+    background-size: 320% 320%;
+    background-position: 30% 35%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+}
+
+.chiffre { font-variant-numeric: tabular-nums; }
+
+@keyframes tracer { to { stroke-dashoffset: 0; } }
+
+@keyframes lever {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+}
+
+/* Mouvement réduit : !important pour couper aussi les animations posées en style inline par Streamlit */
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

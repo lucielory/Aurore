@@ -70,10 +70,11 @@ class VueStatistiques(Vue):
 
         for client in en_retard:
             manque = [LIBELLES_CRITERES[cle] for cle, valeur in client["detail"].items() if valeur < 1]
-            with design.ligne(f"retard-{client['dossier_id']}"):
+
+            with design.carte(f"retard-{client['dossier_id']}"), design.ligne(f"retard-{client['dossier_id']}"):
                 design.texte_ligne(
                     client["noms"], f"À faire avancer : {', '.join(manque).lower()}",
-                    etat=f"{client['avancement']} % au lieu de {client['attendu']} %", classe_etat="alerte"
+                    etat=f"{client['avancement']} % au lieu de {client['attendu']} %", classe_etat="danger"
                 )
                 st.button(
                     "Ouvrir", key=f"stat_ouvrir_{client['dossier_id']}", icon=":material/arrow_forward:", type="tertiary",
@@ -84,7 +85,7 @@ class VueStatistiques(Vue):
     @staticmethod
     def afficher_repartition(donnees):
         design.titre_section(":material/donut_small: Répartition")
-        gauche, droite = st.columns(2)
+        gauche, droite = design.carte("statistiques-repartition").columns(2)
 
         with gauche:
             st.markdown("**Par type d'événement**")

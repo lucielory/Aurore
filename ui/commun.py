@@ -12,18 +12,10 @@ from config.evenements import (
 )
 from config.profils import CLIENTS, ORGANISATEUR, PRESTATAIRE
 from donnees.dossiers import creer as creer_dossier
+from metier.accueil import heure_lisible
 from metier.invites import GROUPES, REGIMES, STATUTS_INVITE
 from textes import LIBELLES_SECTIONS, ONGLETS, PAGES_GLOBALES, PAGES_SANS_DOSSIER, pluriel
 from ui.design import sans_icone
-
-
-ICONES_STATUT = {
-    "À contacter": ":gray[:material/radio_button_unchecked:]",
-    "Devis demandé": ":orange[:material/hourglass_top:]",
-    "Devis reçu": ":blue[:material/description:]",
-    "Réservé": ":green[:material/check_circle:]",
-    "Refusé": ":red[:material/cancel:]"
-}
 
 
 AUCUN = "—"
@@ -89,14 +81,6 @@ CONFIG_COLONNES_DEVIS = {
     "designation": st.column_config.TextColumn("Désignation", width="large"),
     "quantite": st.column_config.NumberColumn("Qté", min_value=0),
     "prix_unitaire": st.column_config.NumberColumn("Prix unit. HT (€)", min_value=0)
-}
-
-
-ICONES_INVITE = {
-    "À inviter": ":gray[:material/radio_button_unchecked:]",
-    "Invité": ":blue[:material/send:]",
-    "Confirmé": ":green[:material/check_circle:]",
-    "Décliné": ":red[:material/cancel:]"
 }
 
 
@@ -187,7 +171,7 @@ def fermer_dossier(onglet="accueil"):
 
 def heure_rdv(rdv, avec_jour=False):
     debut = datetime.fromisoformat(rdv["date_heure"])
-    return f"{debut:%d/%m %H:%M}" if avec_jour else f"{debut:%H:%M}"
+    return f"{debut:%d/%m} {heure_lisible(debut)}" if avec_jour else heure_lisible(debut)
 
 
 def echeance_lisible(jours):

@@ -29,17 +29,86 @@ from ui.prestataires import VuePrestataires
 
 DOSSIER_IMAGES = "moodboard"
 
+NOTE_MAXIMALE = 5
+
+ETOILE = (
+    '<svg viewBox="0 0 24 24" aria-hidden="true">'
+    '<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>'
+)
+
+
+def tete_section(cle, titre):
+    conteneur = st.container(key=f"tete-{cle}", horizontal=True, horizontal_alignment="distribute", vertical_alignment="center")
+
+    with conteneur:
+        design.titre_section(titre)
+
+    return conteneur
+
+
+def actions(cle):
+    return st.container(key=f"actions-{cle}", horizontal=True, horizontal_alignment="right", vertical_alignment="center")
+
+
+def nuancier_html(couleurs):
+    teintes = "".join(
+        f'<li class="teinte"><span class="pastille" style="--teinte:{escape(couleur["hex"])}"></span>'
+        f'<b>{escape(couleur["nom"])}</b><small class="chiffre">{escape(couleur["hex"])}</small></li>'
+        for couleur in couleurs
+    )
+
+    return f'<ul class="nuancier" aria-label="Palette de couleurs">{teintes}</ul>' if teintes else ""
+
+
+def mots_cles_html(mots):
+    puces = "".join(f"<li>{design.badge_html(mot, 'neutre')}</li>" for mot in mots)
+
+    return f'<ul class="mots-cles" aria-label="Mots-clés">{puces}</ul>' if puces else ""
+
+
+def moodboard_html(moodboard):
+    ambiance = f'<p class="ambiance">{escape(moodboard["ambiance"])}</p>' if moodboard["ambiance"] else ""
+
+    return (
+        f'<div class="moodboard"><p class="sur-titre">Moodboard</p><p class="moodboard-titre" role="heading" aria-level="2">{escape(moodboard["titre"])}</p>'
+        f'{ambiance}{mots_cles_html(moodboard["mots_cles"])}{nuancier_html(moodboard["couleurs"])}</div>'
+    )
+
+
+def credit_html(image):
+    source = image["source"]
+    lien = f' · <a href="{escape(source)}" target="_blank" rel="noopener">source</a>' if source else ""
+
+    return f'<p class="credit">{escape(image["auteur"])} · {escape(image["licence"])}{lien}</p>'
+
+
+def etoiles_html(note):
+    etoiles = "".join(
+        f'<span class="etoile{" pleine" if rang < note else ""}">{ETOILE}</span>' for rang in range(NOTE_MAXIMALE)
+    )
+
+    return f'<p class="etoiles" role="img" aria-label="Note de {note} sur {NOTE_MAXIMALE}">{etoiles}</p>'
+
+
+def avis_html(avis):
+    return (
+        f'<div class="avis">{etoiles_html(avis["note"])}<blockquote class="citation">« {escape(avis["commentaire"])} »</blockquote>'
+        f'<p class="signature"><b>{escape(avis["auteur"])}</b> · {escape(date_lisible(avis["date"]))}</p></div>'
+    )
+
+
+def usages_html(photo, droit_image):
+    lignes = []
+
+    for usage in USAGES_PHOTO:
+        ok, raison = publiable(photo, droit_image, usage)
+        etat = design.tag_html(f"{usage} : publiable", "ok") if ok else design.tag_html(f"{usage} : non publiable", "attention", "lock")
+        lignes.append(f'<li>{etat}<span class="raison">{escape(raison)}</span></li>')
+
+    return f'<ul class="usages">{"".join(lignes)}</ul>'
+
 
 class VueInspiration(Vue):
-    @staticmethod
-    def afficher_palette(couleurs):
-        pastilles = "".join(
-            f'<div><span style="--teinte:{escape(couleur["hex"])}"></span>{escape(couleur["nom"])}<br>{escape(couleur["hex"])}</div>'
-            for couleur in couleurs
-        )
-        design.afficher_html(f'<div class="palette">{pastilles}</div>')
-
-
     def images_moodboard(self):
         dossier = chemin(self.ctx.dossier_id, DOSSIER_IMAGES)
 
@@ -58,8 +127,8 @@ class VueInspiration(Vue):
 
         if not images:
             st.warning(
-                "Aucune image trouvée : vérifie la connexion internet, "
-                "puis relance la recherche.",
+                "Aucune image trouvée : vérifiez la connexion internet, "
+                "puis relancez la recherche.",
                 icon=":material/cloud_off:"
             )
 
@@ -82,21 +151,19 @@ class VueInspiration(Vue):
 
         return images
 
-    def afficher_images(self, images):
-        st.markdown("**:material/photo_library: Images d'inspiration**")
-
+    @staticmethod
+    def afficher_images(images):
         for element, liste in images.items():
-            st.caption(element)
+            rang = ELEMENTS_MOODBOARD.index(element) if element in ELEMENTS_MOODBOARD else len(ELEMENTS_MOODBOARD)
+            with design.carte(f"images-{rang}"):
+                design.afficher_html(design.titre_carte_html(element))
 
-            for colonne, (contenu, _, image) in zip(
-                st.columns(IMAGES_PAR_ELEMENT), liste, strict=False
-            ):
-                colonne.image(contenu, width="stretch")
-                source = image["source"]
-                lien = f" · [source]({source})" if source else ""
-                colonne.caption(
-                    f"{image['auteur']} · {image['licence']}{lien}"
-                )
+                for colonne, (contenu, _, image) in zip(
+                    st.columns(IMAGES_PAR_ELEMENT), liste, strict=False
+                ):
+                    colonne.image(contenu, width="stretch")
+                    with colonne:
+                        design.afficher_html(credit_html(image))
 
     def afficher_galerie_moodboard(self):
         if not features.MOODBOARD_IMAGES:
@@ -104,61 +171,69 @@ class VueInspiration(Vue):
 
         images = self.images_lisibles()
 
+        with tete_section("images-moodboard", "Images d'inspiration"):
+            libelle = "Autres images" if images else "Chercher des images"
+
+            if st.button(libelle, icon=":material/refresh:"):
+                page = self.ctx.inspiration.moodboard.get("page_images", 0) + 1
+                self.composer_images(page if images else 1)
+                st.rerun()
+
         if images:
             self.afficher_images(images)
-
-        libelle = "Autres images" if images else "Chercher des images"
-
-        if st.button(libelle, icon=":material/refresh:"):
-            page = self.ctx.inspiration.moodboard.get("page_images", 0) + 1
-            self.composer_images(page if images else 1)
-            st.rerun()
 
         return images
 
     def afficher_moodboard(self):
-        if st.button("Créer le moodboard à partir de la discussion", icon=":material/auto_awesome:"):
-            with st.spinner("AURORE compose votre moodboard…"):
-                self.ctx.inspiration.definir_moodboard(
-                    self.ctx.agent.suggerer_moodboard(self.ctx.fiche_evenement.infos_sans_historique(), ELEMENTS_MOODBOARD)
-                )
+        with st.container(key="inspiration-moodboard"):
+            self.afficher_contenu_moodboard()
 
-            self.composer_images()
+    def afficher_contenu_moodboard(self):
+        with tete_section("moodboard", "Moodboard"):
+            if st.button("Créer le moodboard à partir de la discussion", icon=":material/auto_awesome:"):
+                with st.spinner("AURORE compose votre moodboard…"):
+                    self.ctx.inspiration.definir_moodboard(
+                        self.ctx.agent.suggerer_moodboard(self.ctx.fiche_evenement.infos_sans_historique(), ELEMENTS_MOODBOARD)
+                    )
+
+                self.composer_images()
 
         moodboard = self.ctx.inspiration.moodboard
 
         if not moodboard:
-            st.info("Discute d'abord avec AURORE de vos goûts (style, couleurs, saison…), puis crée le moodboard.")
+            design.vide(
+                "Discute d'abord avec AURORE de vos goûts (style, couleurs, saison…), puis crée le moodboard.",
+                "Aucun moodboard pour l'instant"
+            )
             return
 
-        design.grand_titre(moodboard["titre"], "Moodboard")
-        st.markdown(moodboard["ambiance"])
-        self.afficher_palette(moodboard["couleurs"])
-        st.markdown(" ".join(f"`{mot}`" for mot in moodboard["mots_cles"]))
+        with design.carte("moodboard"):
+            design.afficher_html(moodboard_html(moodboard))
 
         images = self.afficher_galerie_moodboard()
 
         if features.PINTEREST_MOODBOARD_AUTO:
-            st.markdown("**:material/push_pin: Inspirations Pinterest**")
+            design.afficher_html(design.titre_carte_html("Inspirations Pinterest"))
             composants.afficher_liens({f":material/push_pin: {element}": lien for element, lien in moodboard["liens"].items()})
 
-        bouton_pdf, bouton_envoi = st.columns(2)
         images_pdf = {
             element: [(contenu, credit) for contenu, credit, _ in liste]
             for element, liste in images.items()
         }
-        bouton_pdf.download_button(
-            "Télécharger le moodboard (PDF)", icon=":material/download:",
-            data=generer_moodboard_pdf(
-                moodboard, self.ctx.fiche_evenement.donnees["noms"],
-                features.PINTEREST_MOODBOARD_AUTO, images_pdf
-            ),
-            file_name="moodboard.pdf",
-            mime="application/pdf",
-            width="stretch"
-        )
 
-        if bouton_envoi.button("Préparer l'envoi aux clients", icon=":material/mail:", width="stretch"):
+        with actions("moodboard"):
+            st.download_button(
+                "Télécharger le moodboard (PDF)", icon=":material/download:",
+                data=generer_moodboard_pdf(
+                    moodboard, self.ctx.fiche_evenement.donnees["noms"],
+                    features.PINTEREST_MOODBOARD_AUTO, images_pdf
+                ),
+                file_name="moodboard.pdf",
+                mime="application/pdf"
+            )
+            envoyer = st.button("Préparer l'envoi aux clients", icon=":material/mail:", type="primary")
+
+        if envoyer:
             cle = f"moodboard_{uuid.uuid4().hex[:8]}"
             avec_liens = features.PINTEREST_MOODBOARD_AUTO
             contexte = moodboard if avec_liens else {cle_moodboard: valeur for cle_moodboard, valeur in moodboard.items() if cle_moodboard != "liens"}
@@ -168,26 +243,38 @@ class VueInspiration(Vue):
             )
 
 
-    def afficher_recommandation(self, categorie, recommandation, lieu):
-        st.markdown(f"**:material/euro: Budget à prévoir :** {recommandation.get('fourchette', '')}")
+    @staticmethod
+    def afficher_recommandation(categorie, recommandation, lieu):
+        design.indicateurs({"Budget à prévoir": recommandation.get("fourchette", "")})
         st.markdown(recommandation.get("conseil", ""))
 
-        for type_adresse in recommandation.get("types", []):
-            with st.container(border=True):
-                st.markdown(f"**{type_adresse.get('type', '')}**")
-                st.caption(type_adresse.get("pourquoi", ""))
+        types = recommandation.get("types", [])
+
+        for index, (colonne, type_adresse) in enumerate(zip(st.columns(2) * len(types), types, strict=False)):
+            with colonne, design.carte(f"adresse-{index}"):
+                design.afficher_html(
+                    f'{design.titre_carte_html(type_adresse.get("type", ""))}'
+                    f'<p class="raison">{escape(type_adresse.get("pourquoi", ""))}</p>'
+                )
                 st.link_button("Trouver près de chez vous", lien_maps(type_adresse.get("recherche", categorie), lieu), icon=":material/location_on:")
 
         if recommandation.get("questions"):
-            st.markdown("**:material/help: Questions à poser**")
+            with design.carte("questions-adresses"):
+                design.afficher_html(design.titre_carte_html("Questions à poser"))
 
-            for question in recommandation["questions"]:
-                st.markdown(f"- {question}")
+                for question in recommandation["questions"]:
+                    st.markdown(f"- {question}")
 
 
     def afficher_adresses(self):
-        categorie = st.selectbox("Que cherchez-vous ?", list(CATEGORIES_BEAUTE))
-        lieu = st.text_input("Ville ou secteur de recherche", value=self.ctx.fiche_evenement.donnees["lieu"] or "")
+        with st.container(key="inspiration-adresses"):
+            self.afficher_contenu_adresses()
+
+    def afficher_contenu_adresses(self):
+        design.titre_section("Boutiques & beauté")
+        gauche, droite = st.columns(2)
+        categorie = gauche.selectbox("Que cherchez-vous ?", list(CATEGORIES_BEAUTE))
+        lieu = droite.text_input("Ville ou secteur de recherche", value=self.ctx.fiche_evenement.donnees["lieu"] or "")
 
         if st.button("Demander conseil à AURORE", icon=":material/auto_awesome:"):
             with st.spinner("AURORE réfléchit à ce qui vous correspond…"):
@@ -228,7 +315,7 @@ class VueInspiration(Vue):
 
     def afficher_import_photos(self):
         fichiers = st.file_uploader(
-            "Ajouter des photos", type=["jpg", "jpeg", "png", "webp"], accept_multiple_files=True,
+            "Ajouter des photos (JPG, PNG ou WEBP)", type=["jpg", "jpeg", "png", "webp"], accept_multiple_files=True,
             key=f"photos_{st.session_state.version_galerie}"
         )
 
@@ -243,7 +330,15 @@ class VueInspiration(Vue):
 
         restantes = self.ctx.galerie.a_analyser()
 
-        if restantes and st.button(f"Analyser {pluriel(len(restantes), 'photo restante', 'photos restantes')}", icon=":material/search:"):
+        if not restantes:
+            return
+
+        nombre = pluriel(len(restantes), "photo restante", "photos restantes")
+
+        with design.bandeau("photos-a-analyser", "attention", "À trier :", f"{nombre} sans catégorie ni statut de publication."):
+            analyser = st.button(f"Analyser {nombre}", icon=":material/search:")
+
+        if analyser:
             with st.spinner("AURORE analyse les photos…"):
                 self.analyser_photos(restantes)
 
@@ -251,13 +346,9 @@ class VueInspiration(Vue):
 
 
     def afficher_photo(self, photo):
-        with st.container(border=True):
+        with design.carte(f"photo-{photo['id']}"):
             st.image(self.ctx.galerie.lire(photo), width="stretch")
-
-            for usage in USAGES_PHOTO:
-                ok, raison = publiable(photo, self.ctx.fiche_evenement.donnees["droit_image"], usage)
-                etat = ":green[:material/check_circle: publiable]" if ok else ":material/lock: non publiable"
-                st.caption(f"**{usage}** : {etat} · {raison}")
+            design.afficher_html(usages_html(photo, self.ctx.fiche_evenement.donnees["droit_image"]))
 
             categorie = st.selectbox(
                 "Catégorie", CATEGORIES_PHOTO, index=CATEGORIES_PHOTO.index(photo["categorie"]),
@@ -280,45 +371,60 @@ class VueInspiration(Vue):
                 self.ctx.galerie.modifier(photo["id"], **changements)
                 st.rerun()
 
-            if st.button("Supprimer", key=f"suppr_photo_{photo['id']}"):
+            if st.button("Supprimer", key=f"suppr_photo_{photo['id']}", icon=":material/delete:", type="tertiary"):
                 self.ctx.galerie.supprimer(photo["id"])
                 st.rerun()
 
 
     def afficher_photos(self):
+        with st.container(key="inspiration-photos"):
+            self.afficher_contenu_photos()
+
+    def afficher_contenu_photos(self):
         self.afficher_import_photos()
 
         if not self.ctx.galerie.photos:
-            design.vide("Aucune photo pour l'instant. Ajoute les photos du jour J ci-dessus.")
+            design.vide("Ajoutez les photos du jour J ci-dessus.", "Aucune photo pour l'instant")
             return
 
         filtre = st.pills("Afficher", ["Toutes"] + CATEGORIES_PHOTO, default="Toutes")
         photos = [photo for photo in reversed(self.ctx.galerie.photos) if filtre in ("Toutes", None, photo["categorie"])]
 
-        for index, colonne in enumerate(st.columns(3)):
+        for index, colonne in enumerate(st.columns(3, gap="medium")):
             with colonne:
                 for photo in photos[index::3]:
                     self.afficher_photo(photo)
 
 
     def afficher_droit_image(self, profil):
-        st.caption(
-            "Sans consentement, seules les photos sans personne reconnaissable (salle, déco, buffet, détails) sont publiables. "
-            "Les photos où des invités sont reconnaissables ne sont jamais publiées."
-        )
-        VueFiche(self.ctx).afficher_consentements_image()
+        with st.container(key="inspiration-droit-image"):
+            self.afficher_contenu_droit_image(profil)
 
-        if profil == ORGANISATEUR and st.button("Préparer la demande d'autorisation aux clients", icon=":material/mail:"):
+    def afficher_contenu_droit_image(self, profil):
+        design.bandeau(
+            "regle-droit-image", "info", "Règle :",
+            "sans consentement, seules les photos sans personne reconnaissable (salle, déco, buffet, détails) sont publiables. "
+            "Les photos où des invités sont reconnaissables ne sont jamais publiées.",
+            "verified_user"
+        )
+        design.titre_section("Consentements")
+
+        with design.carte("droit-image"):
+            VueFiche(self.ctx).afficher_consentements_image()
+
+        with actions("droit-image"):
+            demander = profil == ORGANISATEUR and st.button("Préparer la demande d'autorisation aux clients", icon=":material/mail:")
+            st.download_button(
+                "Télécharger l'autorisation à signer (PDF)", icon=":material/download:",
+                data=generer_autorisation_pdf(self.ctx.fiche_evenement.donnees),
+                file_name="autorisation-droit-image.pdf",
+                mime="application/pdf"
+            )
+
+        if demander:
             cle = f"droit_image_{uuid.uuid4().hex[:8]}"
             destinataire = destinataire_clients(self.ctx.fiche_evenement.donnees)
             VueMessages(self.ctx).rediger(suggestion(cle, "demande_droit_image", destinataire, {"usage": "Instagram et site d'AURORE"}))
-
-        st.download_button(
-            "Télécharger l'autorisation à signer (PDF)", icon=":material/download:",
-            data=generer_autorisation_pdf(self.ctx.fiche_evenement.donnees),
-            file_name="autorisation-droit-image.pdf",
-            mime="application/pdf"
-        )
 
 
     @staticmethod
@@ -377,7 +483,7 @@ class VueInspiration(Vue):
 
         if marquer.button(
             "Publiée", icon=":material/check_circle:",
-            key=f"publiee_{cle}", width="stretch"
+            key=f"publiee_{cle}", width="stretch", type="tertiary"
         ):
             au_publier("")
             st.rerun()
@@ -389,8 +495,8 @@ class VueInspiration(Vue):
         return f" · [voir le post]({lien})" if lien else ""
 
     def afficher_publication(self, photo):
-        with st.container(border=True):
-            image, texte = st.columns([1, 2])
+        with design.carte(f"publication-{photo['id']}"):
+            image, texte = st.columns([1, 2], gap="medium")
             contenu = self.ctx.galerie.lire(photo)
             image.image(contenu, width="stretch")
 
@@ -421,23 +527,25 @@ class VueInspiration(Vue):
 
 
     def afficher_instagram(self):
+        with st.container(key="inspiration-instagram"):
+            self.afficher_contenu_instagram()
+
+    def afficher_contenu_instagram(self):
         a_publier = [photo for photo in self.ctx.galerie.publiables(self.ctx.fiche_evenement.donnees["droit_image"]) if not photo["publiee"]]
         deja_publiees = [photo for photo in self.ctx.galerie.photos if photo["publiee"]]
+
         if self.instagram().est_configuree():
-            st.caption(
-                "Seules les photos autorisées apparaissent ici. Relis la "
-                "légende, puis publie : AURORE demande toujours confirmation."
-            )
+            consigne = "relisez la légende, puis publiez : AURORE demande toujours confirmation."
         else:
-            st.caption(
-                "Seules les photos autorisées apparaissent ici. Copie la "
-                "légende, télécharge la photo et publie-la depuis "
-                "Instagram. Pour publier directement depuis AURORE, "
-                "configure l'API Instagram (voir le README)."
+            consigne = (
+                "copiez la légende, téléchargez la photo et publiez-la depuis Instagram. Pour publier directement "
+                "depuis AURORE, configurez l'API Instagram (voir le README)."
             )
 
+        design.bandeau("consigne-instagram", "info", "Seules les photos autorisées apparaissent ici :", consigne, "share")
+
         if not a_publier:
-            design.vide("Aucune photo publiable en attente.")
+            design.vide("Les photos de décor et celles des clients consentants arriveront ici.", "Aucune photo publiable en attente")
 
         for photo in a_publier:
             self.afficher_publication(photo)
@@ -452,48 +560,56 @@ class VueInspiration(Vue):
 
 
     def afficher_avis(self, profil):
-        with st.expander("Enregistrer un avis reçu", icon=":material/add:"):
-            with st.form("form_avis", clear_on_submit=True):
-                note = st.slider("Note", 1, 5, 5)
-                commentaire = st.text_area("Avis des clients sur l'organisation de leur événement")
+        with st.container(key="inspiration-avis"):
+            self.afficher_contenu_avis()
 
-                if st.form_submit_button("Enregistrer l'avis") and commentaire:
-                    self.ctx.galerie.ajouter_avis(noms_clients(self.ctx.fiche_evenement.donnees), note, commentaire)
-                    st.rerun()
+    def afficher_contenu_avis(self):
+        with tete_section("avis", "Avis des clients"):
+            demander = st.button("Demander un avis aux clients", icon=":material/mail:")
 
-        if st.button("Demander un avis aux clients", icon=":material/mail:"):
+        if demander:
             cle = f"avis_manuel_{uuid.uuid4().hex[:8]}"
             destinataire = destinataire_clients(self.ctx.fiche_evenement.donnees)
             VueMessages(self.ctx).rediger(suggestion(cle, "demande_avis", destinataire, {"date_evenement": self.ctx.fiche_evenement.donnees["date"]}))
 
-        if not self.ctx.galerie.avis:
-            design.vide("Aucun avis pour l'instant.")
+        with st.expander("Enregistrer un avis reçu", icon=":material/add:"):
+            with st.form("form_avis", clear_on_submit=True):
+                note = st.slider("Note", 1, NOTE_MAXIMALE, NOTE_MAXIMALE)
+                commentaire = st.text_area("Avis des clients sur l'organisation de leur événement")
 
-        for avis in reversed(self.ctx.galerie.avis):
-            with st.container(border=True):
-                st.markdown(f":orange[{':material/star:' * avis['note']}] · **{avis['auteur']}** · {date_lisible(avis['date'])}")
-                st.markdown(f"« {avis['commentaire']} »")
-
-                if not features.INSTAGRAM_FEEDBACK:
-                    continue
-
-                if consentements_manquants(self.ctx.fiche_evenement.donnees["droit_image"], "Réseaux sociaux"):
-                    st.caption(":material/lock: Pour en faire un post, il faut le consentement de droit à l'image de chaque client pour les réseaux sociaux.")
-                    continue
-
-                if st.button("Transformer en post témoignage", icon=":material/auto_awesome:", key=f"post_avis_{avis['id']}"):
-                    with st.spinner("AURORE prépare le post…"):
-                        publication = self.ctx.agent.rediger_legende(
-                            f"témoignage des clients, note {avis['note']}/5 : « {avis['commentaire']} »",
-                            self.ctx.fiche_evenement.infos_pour_prestataire(),
-                            "Cite un court extrait de leur avis entre guillemets."
-                        )
-
-                    self.ctx.galerie.modifier_avis(avis["id"], post=publication)
+                if st.form_submit_button("Enregistrer l'avis", type="primary") and commentaire:
+                    self.ctx.galerie.ajouter_avis(noms_clients(self.ctx.fiche_evenement.donnees), note, commentaire)
                     st.rerun()
 
-                if avis["post"]:
-                    self.afficher_post_temoignage(avis)
+        if not self.ctx.galerie.avis:
+            design.vide("Demandez-leur un avis après le jour J, ou enregistrez celui que vous avez reçu.", "Aucun avis pour l'instant")
+
+        for avis in reversed(self.ctx.galerie.avis):
+            with design.carte(f"avis-{avis['id']}"):
+                design.afficher_html(avis_html(avis))
+                self.afficher_temoignage(avis)
+
+    def afficher_temoignage(self, avis):
+        if not features.INSTAGRAM_FEEDBACK:
+            return
+
+        if consentements_manquants(self.ctx.fiche_evenement.donnees["droit_image"], "Réseaux sociaux"):
+            st.caption(":material/lock: Pour en faire un post, il faut le consentement de droit à l'image de chaque client pour les réseaux sociaux.")
+            return
+
+        if st.button("Transformer en post témoignage", icon=":material/auto_awesome:", key=f"post_avis_{avis['id']}"):
+            with st.spinner("AURORE prépare le post…"):
+                publication = self.ctx.agent.rediger_legende(
+                    f"témoignage des clients, note {avis['note']}/5 : « {avis['commentaire']} »",
+                    self.ctx.fiche_evenement.infos_pour_prestataire(),
+                    "Cite un court extrait de leur avis entre guillemets."
+                )
+
+            self.ctx.galerie.modifier_avis(avis["id"], post=publication)
+            st.rerun()
+
+        if avis["post"]:
+            self.afficher_post_temoignage(avis)
 
     def afficher_post_temoignage(self, avis):
         """La carte témoignage et sa légende, prêtes à publier."""
@@ -507,7 +623,7 @@ class VueInspiration(Vue):
         carte = CarteTemoignage(
             avis["commentaire"], avis["note"], avis["auteur"]
         ).generer()
-        image, texte = st.columns([1, 2])
+        image, texte = st.columns([1, 2], gap="medium")
         image.image(carte, width="stretch")
 
         with texte:

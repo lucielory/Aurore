@@ -151,7 +151,12 @@ def reservations_en_double(reservations: list[dict]) -> list[dict]:
             par_jour.setdefault((reservation["prestataire_id"], reservation["date"]), []).append(reservation)
 
     return [
-        {"prestataire": groupe[0]["nom"], "date": date_evenement, "dossiers": [element["dossier"] for element in groupe]}
+        {
+            "prestataire": groupe[0]["nom"],
+            "date": date_evenement,
+            "dossiers": [element["dossier"] for element in groupe],
+            "dossier_ids": [element["dossier_id"] for element in groupe]
+        }
         for (_, date_evenement), groupe in sorted(par_jour.items(), key=lambda element: element[0][1])
         if len({element["dossier_id"] for element in groupe}) > 1
     ]

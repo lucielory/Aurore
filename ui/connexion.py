@@ -8,7 +8,7 @@ from config.profils import CLIENTS, ORGANISATEUR, PRESTATAIRE
 from donnees.dossiers import emplacement_acces
 from metier.acces import Acces, LiensAcces, Tentatives, verifier
 from metier.devis import date_lisible
-from textes import ERREUR_LIEN, ERREUR_MOT_DE_PASSE_ABSENT
+from textes import BASELINE, ERREUR_LIEN, ERREUR_MOT_DE_PASSE_ABSENT
 from ui import design
 from ui.commun import PROFILS_ACTIFS
 from ui.contexte import Vue
@@ -25,7 +25,7 @@ def tentatives():
 def afficher_connexion():
     load_dotenv()
     hache = os.environ.get("MOT_DE_PASSE_HACHE")
-    design.afficher_html(design.logo_html())
+    design.afficher_html(design.logo_html(BASELINE))
 
     if not hache:
         st.error(ERREUR_MOT_DE_PASSE_ABSENT, icon=":material/lock:")

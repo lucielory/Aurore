@@ -1,0 +1,232 @@
+/* Inspiration & galerie : moodboard, photos, droit à l'image, avis, Instagram */
+
+.stApp [class*="st-key-inspiration-"] { gap: 18px; }
+
+.stApp [class*="st-key-inspiration-"] :is(
+    .moodboard p,
+    .moodboard ul,
+    .titre-carte,
+    .credit,
+    .usages,
+    .avis p,
+    .avis blockquote,
+    .raison
+) { margin: 0; }
+
+.stApp [class*="st-key-inspiration-"] :is(.nuancier, .mots-cles, .usages) {
+    padding: 0;
+    list-style: none;
+}
+
+.stApp [class*="st-key-inspiration-"] :is(.nuancier, .mots-cles, .usages) > li {
+    margin: 0;
+    padding: 0;
+}
+
+/* Carte du moodboard : titre, ambiance, mots-clés, nuancier */
+
+.stApp .st-key-carte-moodboard { padding: 26px 28px 28px; }
+
+.moodboard {
+    display: grid;
+    gap: 12px;
+}
+
+.moodboard .sur-titre {
+    color: var(--encre-3);
+    font-size: 14px;
+}
+
+.stApp .moodboard .moodboard-titre {
+    padding: 0;
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: clamp(30px, 3.2vw, 42px);
+    font-weight: 300;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+}
+
+.stApp .moodboard .ambiance {
+    max-width: 68ch;
+    color: var(--encre-2);
+    font-size: 15px;
+    line-height: 1.55;
+}
+
+.mots-cles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.nuancier {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 14px;
+    margin-top: 10px;
+}
+
+.teinte {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+.teinte .pastille {
+    display: block;
+    height: 64px;
+    margin-bottom: 4px;
+    border-radius: var(--rayon-m);
+    background: var(--teinte);
+    box-shadow: var(--ombre-1);
+}
+
+.teinte b {
+    color: var(--encre);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.teinte small {
+    color: var(--encre-3);
+    font-size: 14px;
+    line-height: 1.35;
+}
+
+/* Images d'inspiration : figures recadrées et crédit sous chaque image */
+
+.stApp [class*="st-key-carte-images-"] { gap: 12px; }
+
+.stApp [class*="st-key-carte-images-"] [data-testid="stColumn"] { gap: 8px; }
+
+.stApp [class*="st-key-carte-images-"] [data-testid="stImage"] img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    background: var(--creux);
+    box-shadow: var(--ombre-1);
+}
+
+.stApp .credit {
+    color: var(--encre-3);
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.stApp .credit a { color: var(--encre-2); }
+
+.stApp .credit a:hover { color: var(--encre); }
+
+/* Galerie de photos : statut de publication par usage */
+
+.stApp [class*="st-key-carte-photo-"] {
+    gap: 12px;
+    margin-bottom: 6px;
+}
+
+.usages {
+    display: grid;
+    gap: 8px;
+}
+
+.usages li {
+    display: grid;
+    gap: 2px;
+}
+
+.stApp [class*="st-key-inspiration-"] .raison {
+    color: var(--encre-3);
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.stApp [class*="st-key-carte-photo-"] [data-testid="stBaseButton-tertiary"] { align-self: flex-end; }
+
+/* Avis : étoiles dorées, citation, signature */
+
+.stApp [class*="st-key-carte-avis-"] {
+    gap: 16px;
+    padding: 24px 26px 24px;
+}
+
+.avis {
+    display: grid;
+    gap: 12px;
+}
+
+.etoiles {
+    display: flex;
+    gap: 2px;
+}
+
+.etoile svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+    fill: transparent;
+    stroke: var(--encre-3);
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+}
+
+.etoile.pleine svg {
+    fill: var(--dorure-3);
+    stroke: var(--dorure-3);
+}
+
+.stApp .avis .citation {
+    max-width: 70ch;
+    padding: 0;
+    border: 0;
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: 22px;
+    font-weight: 400;
+    line-height: 1.4;
+}
+
+.stApp .avis .signature {
+    color: var(--encre-3);
+    font-size: 14px;
+}
+
+.stApp .avis .signature b {
+    color: var(--encre-2);
+    font-weight: 500;
+}
+
+/* Publications Instagram : visuels carrés */
+
+.stApp :is([class*="st-key-carte-publication-"], [class*="st-key-carte-avis-"]) [data-testid="stImage"] img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+}
+
+/* Mobile */
+
+@media (max-width: 767px) {
+    .stApp .st-key-carte-moodboard { padding: 20px 18px 22px; }
+
+    .nuancier {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .stApp [class*="st-key-carte-images-"] [data-testid="stHorizontalBlock"] {
+        flex-flow: row wrap;
+        gap: 20px 12px;
+    }
+
+    .stApp [class*="st-key-carte-images-"] [data-testid="stColumn"] {
+        flex: 1 1 calc(50% - 6px);
+        min-width: calc(50% - 6px);
+        max-width: calc(50% - 6px);
+    }
+
+    .stApp [class*="st-key-carte-avis-"] { padding: 20px 18px; }
+
+    .stApp .avis .citation { font-size: 20px; }
+}

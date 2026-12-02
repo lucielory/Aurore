@@ -1,0 +1,105 @@
+/* Messages : le courrier à préparer, à relire et à envoyer */
+
+.st-key-messages-outils { padding-bottom: 4px; }
+
+.stApp .consigne-messages {
+    margin: -6px 0 4px;
+    color: var(--encre-3);
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+/* Messages à préparer : grille de cartes, actions en pied */
+
+.stApp .st-key-liste-a-preparer {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+}
+
+.st-key-liste-a-preparer > [data-testid="stLayoutWrapper"] {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+}
+
+.st-key-liste-a-preparer [class*="st-key-carte-preparer-"] { flex: 1; }
+
+[class*="st-key-carte-preparer-"] > :last-child { margin-top: auto; }
+
+/* En-tête d'une carte : nature du message, destinataire, état */
+
+.entete-message {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.stApp .entete-message .meta {
+    margin: 2px 0 0;
+    color: var(--encre-3);
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+.entete-message .tag { flex-shrink: 0; }
+
+.entete-message .tag.neutre { color: var(--encre-3); }
+
+/* Message validé : le texte prêt à partir, posé comme une lettre */
+
+.lettre {
+    padding: 16px 18px;
+    border-radius: var(--rayon-m);
+    background: var(--puits);
+    color: var(--encre);
+    font-size: 15px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.stApp [class*="st-key-bandeau-sans-contact-"] {
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+/* Archives : envoyés et annulés */
+
+.archive-message {
+    padding: 12px 0;
+    box-shadow: inset 0 -1px var(--filet);
+}
+
+.archive-message:last-child { box-shadow: none; }
+
+.stApp .archive-message p { margin: 0; }
+
+.archive-message .titre {
+    color: var(--encre);
+    font-weight: 500;
+}
+
+.archive-message .meta {
+    color: var(--encre-3);
+    font-size: 14px;
+}
+
+.archive-message .contenu {
+    margin-top: 6px;
+    color: var(--encre-2);
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+/* Discussion : action en tête du fil */
+
+.st-key-discussion-actions { margin-bottom: 4px; }
+
+@media (max-width: 767px) {
+    .entete-message { flex-wrap: wrap; }
+
+    .lettre { padding: 14px 16px; }
+}

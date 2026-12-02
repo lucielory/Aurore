@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import date, datetime
+from html import escape
 
 import streamlit as st
 from groq import APIError
@@ -6,7 +7,9 @@ from groq import APIError
 from config.profils import ORGANISATEUR
 from donnees.dossiers import libelle_dossier
 from donnees.stockage import premier
+from metier.accueil import heure_lisible
 from metier.agenda import AUTRE_TYPE, TYPES_RDV, bornes, type_rdv
+from metier.direct import avancement, du_soir, en_cours, etapes_du_jour, minutes_restantes, rail, suivante
 from metier.jour_j import (
     AUCUNE_TABLE,
     COLONNES_DEROULE,
@@ -24,19 +27,80 @@ from metier.messages import fiche_publique
 from metier.rgpd import recap_anonyme, recap_sans_sante, recoit_donnees_sante, sante_partageable
 from metier.salle import EMPLACEMENTS, MARGE, chevauchements, couleurs_salle, disposer, tables_necessaires
 from metier.salle import emplacement as emplacement_dans_la_salle
+from metier.soleil import heures_du_soleil
 from textes import CHOIX_TYPE_RDV, date_longue, pluriel
 from ui import composants, design
-from ui.commun import AUCUN, CONFIG_COLONNES_DEROULE, DELAI_BRIEFING_AUTOMATIQUE, FORMAT_DATE
+from ui.commun import AUCUN, CONFIG_COLONNES_DEROULE, DELAI_BRIEFING_AUTOMATIQUE, FORMAT_DATE, SECTIONS_ACTIVES, lire_date, ouvrir_onglet
 from ui.contexte import Vue
-from ui.habillage import frise_html, plan_salle_html
-from ui.salle_3d import salle_3d
+from ui.habillage import duree_lisible, frise_html, legende_plan_html, nom_evenement, plan_salle_html
+from ui.web import salle_3d
+
+
+RAFRAICHISSEMENT_DIRECT = 60
+
+ETIQUETTES_MOMENT = {"premier": "Premier moment", "a_venir": "À venir", "faite": "Dernier moment"}
+
+
+def pastille_direct_html(maintenant):
+    return f'<p class="en-direct"><span class="pouls" aria-hidden="true"></span>En direct · <b class="chiffre">{heure_lisible(maintenant)}</b></p>'
+
+
+def rail_html(points, maintenant):
+    elements = []
+
+    for point in points:
+        passe = maintenant and point.genre != "maintenant" and point.quand <= maintenant
+        classes = " ".join(filter(None, [point.genre, "passe" if passe else ""]))
+        sous = " sous" if point.genre == "maintenant" and point.detail else ""
+        elements.append(
+            f'<li class="{classes}"><span class="libelle">{escape(point.libelle)}</span>'
+            f'<time class="chiffre">{heure_lisible(point.quand)}</time>'
+            f'<span class="detail{sous}">{escape(point.detail or point.libelle)}</span></li>'
+        )
+
+    return f'<ol class="rail-jour ciel-masque" aria-label="La lumière du jour">{"".join(elements)}</ol>'
+
+
+def jauge_html(fraction):
+    return (
+        '<svg class="jauge" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true">'
+        f'<rect class="piste" width="100" height="4" rx="2"/><rect class="avance" width="{fraction * 100:.1f}" height="4" rx="2"/></svg>'
+    )
+
+
+def carte_moment_html(etape, maintenant):
+    if etape.etat == "en_cours" and maintenant:
+        restant = minutes_restantes(etape, maintenant)
+        lumiere = " · dans l'heure dorée" if etape.lumiere == "doree" else f" · {escape(etape.lieu)}" if etape.lieu else ""
+        reste = f"<b>encore {duree_lisible(restant)}</b>{lumiere}" if restant is not None else lumiere.removeprefix(" · ")
+        etiquette, ligne, jauge = "En cours", reste, jauge_html(avancement(etape, maintenant))
+    else:
+        lieu = f" · {escape(etape.lieu)}" if etape.lieu else ""
+        etiquette, ligne, jauge = ETIQUETTES_MOMENT[etape.etat if maintenant else "premier"], f"à {heure_lisible(etape.debut)}{lieu}", ""
+
+    pouls = '<span class="pouls" aria-hidden="true"></span>' if jauge else ""
+
+    return (
+        f'<article class="moment-phare"><p class="etiquette">{pouls}{etiquette}</p>'
+        f'<p class="titre" role="heading" aria-level="2">{escape(etape.moment)}</p><p class="ligne">{ligne}</p>{jauge}</article>'
+    )
+
+
+def carte_suite_html(sur_titre, texte):
+    return f'<article class="moment-suite"><p class="sur-titre">{escape(sur_titre)}</p><p class="texte">{escape(texte)}</p></article>'
+
+
+def texte_soiree(etapes):
+    premiere, *autres = etapes[:3]
+    return ", ".join([f"{premiere.moment} à {heure_lisible(premiere.debut)}", *(etape.moment for etape in autres)])
 
 
 class VuePlanning(Vue):
     def afficher_rappels_rdv(self):
-        for rdv in self.ctx.rdvs_visibles(self.ctx.agenda.rdvs_proches()):
-            date_lisible = datetime.fromisoformat(rdv["date_heure"]).strftime("%d/%m à %H:%M")
-            st.info(f"Bientôt : {rdv['titre']} le {date_lisible} avec {rdv['avec']}", icon=":material/event:")
+        for index, rdv in enumerate(self.ctx.rdvs_visibles(self.ctx.agenda.rdvs_proches())):
+            debut = datetime.fromisoformat(rdv["date_heure"])
+            date_lisible = f"{debut:%d/%m} à {heure_lisible(debut)}"
+            design.bandeau(f"rappel-{index}", "info", "Bientôt :", f"{rdv['titre']} le {date_lisible} avec {rdv['avec']}", "event")
 
 
     def generer_briefing(self, rdv):
@@ -87,60 +151,68 @@ class VuePlanning(Vue):
             st.caption("Le briefing automatique n'a pas pu être préparé. Réessayez avec le bouton ci-dessous.")
 
 
+    @staticmethod
+    def details_rdv(rdv, debut):
+        return " · ".join(filter(None, [
+            type_rdv(rdv), date_longue(debut), f"{rdv['duree_minutes']} min", rdv["lieu"] or "Lieu à préciser", f"avec {rdv['avec']}" if rdv["avec"] else ""
+        ]))
+
+
+    def afficher_rdv(self, index, rdv, lecture_seule):
+        debut = datetime.fromisoformat(rdv["date_heure"])
+        cle = f"{rdv['titre']}_{rdv['date_heure']}"
+        etat, classe = ("confirmé", "ok") if rdv.get("confirme") else ("à confirmer", "attention")
+
+        with st.container(key=f"rdv-{index}"):
+            design.texte_ligne(rdv["titre"], self.details_rdv(rdv, debut), heure_lisible(debut), etat if rdv["avec"] else "", classe)
+
+            with st.container(key=f"actions-rdv-{index}", horizontal=True):
+                self.briefing_automatique(rdv)
+                libelle = "Mettre à jour le briefing" if self.briefing(rdv) else "Préparer le briefing"
+
+                if st.button(libelle, icon=":material/assignment:", key=f"brief_{cle}"):
+                    self.preparer_briefing(rdv)
+
+                if rdv["avec"] and not rdv.get("confirme") and not lecture_seule:
+                    st.button(
+                        "Marquer confirmé", key=f"confirme_{cle}", icon=":material/check:",
+                        on_click=self.ctx.agenda.confirmer, args=(rdv["titre"], rdv["date_heure"], self.ctx.dossier_id)
+                    )
+
+                if not lecture_seule and st.button("Supprimer", key=f"del_{cle}", type="tertiary"):
+                    self.ctx.agenda.supprimer_rdv(rdv["titre"], rdv["date_heure"])
+                    st.session_state.briefings.pop(cle, None)
+                    st.rerun()
+
+            if self.briefing(rdv):
+                with st.expander("Briefing avant le rendez-vous", icon=":material/assignment:", expanded=True):
+                    st.markdown(self.briefing(rdv))
+
+
     def afficher_rdvs(self, lecture_seule=False):
         rdvs = self.ctx.rdvs_visibles(self.ctx.agenda.rdvs_a_venir())
 
         if not rdvs:
             design.vide("Aucun rendez-vous à venir.")
 
-        for rdv in rdvs:
-            debut = datetime.fromisoformat(rdv["date_heure"])
-            cle = f"{rdv['titre']}_{rdv['date_heure']}"
-            confirmation = ":green[:material/check_circle: confirmé]" if rdv.get("confirme") else ":orange[:material/hourglass_top: à confirmer]"
+        with st.container(key="agenda-liste"):
+            for index, rdv in enumerate(rdvs):
+                self.afficher_rdv(index, rdv, lecture_seule)
 
-            with st.container(border=True):
-                st.markdown(
-                    f"**{rdv['titre']}** · :gray[{type_rdv(rdv)}] — {date_longue(debut)} à {debut:%H:%M} "
-                    f"({rdv['duree_minutes']} min)" + (f" · {confirmation}" if rdv["avec"] else "")
+        with st.container(key="agenda-exports", horizontal=True):
+            if rdvs:
+                st.download_button(
+                    "Exporter vers mon calendrier (.ics)", icon=":material/download:",
+                    data=self.ctx.agenda.exporter_ics(rdvs),
+                    file_name="aurore_rendez_vous.ics",
+                    mime="text/calendar"
                 )
-                st.markdown(f":material/location_on: {rdv['lieu'] or 'Lieu à préciser'} · :material/person: {rdv['avec'] or '—'}")
 
-                bouton_briefing, bouton_confirmer, bouton_supprimer = st.columns([3, 2, 1])
+            if self.ctx.outils.avec_outlook and not self.ctx.prestataire and st.button("Envoyer mes rendez-vous vers Outlook", icon=":material/outbox:"):
+                with st.spinner("Synchronisation avec Outlook…"):
+                    nombre_envoyes = self.ctx.outils.synchroniser_outlook()
 
-                if rdv["avec"] and not rdv.get("confirme") and not lecture_seule:
-                    bouton_confirmer.button(
-                        "Marquer confirmé", key=f"confirme_{cle}", icon=":material/check:",
-                        on_click=self.ctx.agenda.confirmer, args=(rdv["titre"], rdv["date_heure"], self.ctx.dossier_id)
-                    )
-
-                self.briefing_automatique(rdv)
-                libelle = "Mettre à jour le briefing" if self.briefing(rdv) else "Préparer le briefing"
-
-                if bouton_briefing.button(libelle, icon=":material/assignment:", key=f"brief_{cle}"):
-                    self.preparer_briefing(rdv)
-
-                if not lecture_seule and bouton_supprimer.button("Supprimer", key=f"del_{cle}"):
-                    self.ctx.agenda.supprimer_rdv(rdv["titre"], rdv["date_heure"])
-                    st.session_state.briefings.pop(cle, None)
-                    st.rerun()
-
-                if self.briefing(rdv):
-                    with st.expander("Briefing avant le rendez-vous", icon=":material/assignment:", expanded=True):
-                        st.markdown(self.briefing(rdv))
-
-        if rdvs:
-            st.download_button(
-                "Exporter vers mon calendrier (.ics)", icon=":material/download:",
-                data=self.ctx.agenda.exporter_ics(rdvs),
-                file_name="aurore_rendez_vous.ics",
-                mime="text/calendar"
-            )
-
-        if self.ctx.outils.avec_outlook and not self.ctx.prestataire and st.button("Envoyer mes rendez-vous vers Outlook", icon=":material/outbox:"):
-            with st.spinner("Synchronisation avec Outlook…"):
-                nombre_envoyes = self.ctx.outils.synchroniser_outlook()
-
-            st.success(f"{pluriel(nombre_envoyes, 'rendez-vous ajouté', 'rendez-vous ajoutés')} à Outlook.")
+                st.success(f"{pluriel(nombre_envoyes, 'rendez-vous ajouté', 'rendez-vous ajoutés')} à Outlook.")
 
 
     def afficher_rdv_form(self):
@@ -186,9 +258,10 @@ class VuePlanning(Vue):
 
 
     def afficher_agenda(self):
-        self.afficher_rappels_rdv()
-        self.afficher_rdvs()
-        self.afficher_rdv_form()
+        with st.container(key="agenda"):
+            self.afficher_rappels_rdv()
+            self.afficher_rdvs()
+            self.afficher_rdv_form()
 
 
     def generer_deroule(self):
@@ -207,30 +280,169 @@ class VuePlanning(Vue):
         st.rerun()
 
 
+    @staticmethod
+    def en_direct(afficheur, direct, *arguments):
+        if direct:
+            st.fragment(afficheur, run_every=RAFRAICHISSEMENT_DIRECT)(*arguments, direct)
+        else:
+            afficheur(*arguments, direct)
+
+
+    def afficher_pastille(self, direct):
+        if direct:
+            with st.container(key="jourj-direct", horizontal=True, horizontal_alignment="right"):
+                design.afficher_html(pastille_direct_html(datetime.now()))
+
+
+    def afficher_alertes(self, soleil):
+        dossier = self.ctx.dossiers.get(self.ctx.dossier_id)
+
+        if self.ctx.profil == ORGANISATEUR and dossier:
+            doubles = [double for double in self.ctx.synthese["doubles_reservations"] if self.ctx.dossier_id in double["dossier_ids"]]
+
+            for index, double in enumerate(doubles):
+                autres = ", ".join(
+                    nom_evenement(self.ctx.dossiers.get(dossier_id, {})) for dossier_id in double["dossier_ids"] if dossier_id != self.ctx.dossier_id
+                )
+                texte = f"{double['prestataire']} est réservé deux fois le {date.fromisoformat(double['date']):%d/%m/%Y} ({autres})."
+
+                with design.bandeau(f"jourj-conflit-{index}", "attention", "Conflit :", texte):
+                    st.button("Résoudre", key=f"resoudre_{index}", type="primary", on_click=ouvrir_onglet, args=(self.ctx.profil, "prestataires"))
+
+        if soleil:
+            design.bandeau(
+                "jourj-soleil", "info", f"Coucher à {heure_lisible(soleil.coucher)} :",
+                f"il fait encore clair jusqu'à {heure_lisible(soleil.nuit)}. Heures du soleil calculées pour Paris.", "wb_twilight"
+            )
+
+
+    def afficher_journee(self, jour, soleil, direct):
+        maintenant = datetime.now() if direct else None
+        etapes = etapes_du_jour(self.ctx.jour_j.deroule, jour or date.today(), maintenant, soleil)
+
+        if soleil:
+            design.afficher_html(rail_html(rail(etapes, soleil, maintenant), maintenant))
+
+        datees = [etape for etape in etapes if etape.debut]
+
+        if not datees:
+            return
+
+        phare = en_cours(etapes) or (suivante(etapes) if maintenant else datees[0]) or datees[-1]
+        apres = [etape for etape in datees if phare.debut and etape.debut and etape.debut > phare.debut]
+        soiree = [etape for etape in du_soir(etapes, jour or date.today(), soleil) if etape is not phare and etape not in apres[:1]]
+        cartes = [carte_moment_html(phare, maintenant)]
+
+        if apres:
+            suite = apres[0]
+            cartes.append(carte_suite_html("Ensuite", f"{suite.moment} à {heure_lisible(suite.debut)}" + (f" · {suite.lieu}" if suite.lieu else "")))
+
+        if soiree:
+            cartes.append(carte_suite_html("Ce soir", texte_soiree(soiree)))
+
+        design.afficher_html(f'<div class="triptyque cartes-{len(cartes)}">{"".join(cartes)}</div>')
+
+
+    def afficher_frise(self, jour, soleil, direct):
+        maintenant = datetime.now() if direct else None
+        design.afficher_html(f'<div class="ciel-masque">{frise_html(self.ctx.jour_j.deroule, jour=jour, soleil=soleil, maintenant=maintenant)}</div>')
+
+
+    @staticmethod
+    def basculer_edition_deroule():
+        st.session_state.edition_deroule = not st.session_state.get("edition_deroule", False)
+
+
+    def afficher_actions_deroule(self):
+        deroule = self.ctx.jour_j.deroule
+        edition = st.session_state.get("edition_deroule", False)
+
+        with st.container(key="jourj-actions", horizontal=True):
+            libelle = "Régénérer le déroulé avec AURORE" if deroule else "Construire le déroulé avec AURORE"
+
+            if st.button(libelle, icon=":material/auto_awesome:"):
+                self.generer_deroule()
+
+            st.button(
+                "Fermer l'éditeur" if edition else "Modifier le déroulé", icon=":material/edit:", key="bouton_edition_deroule",
+                on_click=self.basculer_edition_deroule
+            )
+
+            if deroule:
+                st.download_button(
+                    "Télécharger le déroulé (PDF)", icon=":material/download:",
+                    data=generer_deroule_pdf(deroule, self.ctx.fiche_evenement.donnees),
+                    file_name="deroule-jour-j.pdf",
+                    mime="application/pdf"
+                )
+
+        if edition:
+            with st.container(key="jourj-edition"):
+                composants.editer_tableau(
+                    "deroule", deroule, COLONNES_DEROULE, CONFIG_COLONNES_DEROULE,
+                    nettoyer_deroule, self.ctx.jour_j.definir_deroule
+                )
+
+
+    def bouton_section(self, libelle, symbole, section):
+        st.button(libelle, icon=symbole, key=f"ouvrir_{section}", on_click=ouvrir_onglet, args=(self.ctx.profil, "planning", section))
+
+
+    def afficher_apercu_plan(self):
+        salle = self.ctx.jour_j.salle
+        meta = f"{pluriel(self.invites_prevus(0), 'invité')} · {pluriel(len(salle['tables']), 'table')}" if salle["tables"] else ""
+
+        with st.container(key="jourj-titre-plan", horizontal=True, horizontal_alignment="distribute", vertical_alignment="bottom"):
+            design.titre_section("Plan de salle")
+
+            if meta:
+                design.afficher_html(f'<p class="meta-plan">{escape(meta)}</p>')
+
+        if not salle["tables"]:
+            design.vide("Aménagez la salle pour dessiner le plan.")
+            self.bouton_section("Aménager la salle", ":material/map:", "plan_salle")
+            return None
+
+        disposition = self.disposition_salle(self.ctx.jour_j.par_table(self.ctx.liste_invites.invites))
+        design.afficher_html(f'<div class="papier-plan apercu">{plan_salle_html(disposition, "apercu")}</div>{legende_plan_html(disposition)}')
+        self.bouton_section("Modifier le plan", ":material/map:", "plan_salle")
+
+        return disposition
+
+
+    def afficher_apercu_3d(self, disposition):
+        design.titre_section("Salle 3D")
+        design.afficher_html(f'<div class="salle-apercu" aria-hidden="true"><div class="perspective">{plan_salle_html(disposition, "relief")}</div></div>')
+        self.bouton_section("Ouvrir la salle 3D", ":material/view_in_ar:", "salle_3d")
+
+
     def afficher_deroule(self):
-        libelle = "Régénérer le déroulé avec AURORE" if self.ctx.jour_j.deroule else "Construire le déroulé avec AURORE"
+        jour = lire_date(self.ctx.fiche_evenement.donnees["date"])
+        soleil = heures_du_soleil(jour) if jour else None
+        direct = jour == date.today() and bool(self.ctx.jour_j.deroule)
 
-        if st.button(libelle, icon=":material/auto_awesome:"):
-            self.generer_deroule()
+        with st.container(key="jourj"):
+            self.en_direct(self.afficher_pastille, direct)
+            self.afficher_alertes(soleil)
+            self.en_direct(self.afficher_journee, direct, jour, soleil)
 
-        if not self.ctx.jour_j.deroule:
-            st.info("AURORE peut proposer le programme heure par heure à partir de la fiche et des prestataires réservés.")
+            with st.container(key="jourj-grille"):
+                deroule, cote = st.columns([1.4, 1], gap="large")
 
-        st.markdown(frise_html(self.ctx.jour_j.deroule), unsafe_allow_html=True)
+            with deroule:
+                design.titre_section("Déroulé")
+                self.afficher_actions_deroule()
 
-        with st.expander("Modifier le déroulé", icon=":material/edit:"):
-            composants.editer_tableau(
-                "deroule", self.ctx.jour_j.deroule, COLONNES_DEROULE, CONFIG_COLONNES_DEROULE,
-                nettoyer_deroule, self.ctx.jour_j.definir_deroule
-            )
+                if self.ctx.jour_j.deroule:
+                    self.en_direct(self.afficher_frise, direct, jour, soleil)
+                else:
+                    design.vide("AURORE peut proposer le programme heure par heure à partir de la fiche et des prestataires réservés.", "Pas encore de déroulé")
 
-        if self.ctx.jour_j.deroule:
-            st.download_button(
-                "Télécharger le déroulé (PDF) pour les prestataires", icon=":material/download:",
-                data=generer_deroule_pdf(self.ctx.jour_j.deroule, self.ctx.fiche_evenement.donnees),
-                file_name="deroule-jour-j.pdf",
-                mime="application/pdf"
-            )
+            with cote:
+                disposition = self.afficher_apercu_plan()
+
+                if disposition and SECTIONS_ACTIVES.get("salle_3d", True):
+                    self.afficher_apercu_3d(disposition)
 
 
     def invites_prevus(self, total_personnes):
@@ -278,7 +490,7 @@ class VuePlanning(Vue):
             souhaits = self.ctx.agent.suggerer_placement(invites, tables, self.ctx.fiche_evenement.infos_pour_prestataire())
 
         if not self.ctx.jour_j.placer(souhaits, self.ctx.liste_invites.invites):
-            st.warning("AURORE n'a pas réussi à proposer un placement cette fois-ci. Réessaie, ou place les invités à la main ci-dessous.")
+            st.warning("AURORE n'a pas réussi à proposer un placement cette fois-ci. Réessayez, ou placez les invités à la main ci-dessous.")
             return
 
         st.session_state["version_placement"] = st.session_state.get("version_placement", 0) + 1
@@ -315,18 +527,16 @@ class VuePlanning(Vue):
 
 
     def afficher_tables(self, repartition):
-        colonnes = st.columns(3)
-
-        for index, (table, invites) in enumerate(repartition.items()):
-            places = next(ligne["places"] for ligne in self.ctx.jour_j.salle["tables"] if ligne["nom"] == table)
-            regimes = [invite["regime"] for invite in invites if invite["regime"] != "Aucun"]
-
-            with colonnes[index % 3].container(border=True):
-                st.markdown(f"**{table}** · {sum(personnes(invite) for invite in invites)}/{places}")
-                st.caption(", ".join(invite["nom"] for invite in invites) or "Personne pour l'instant")
-
-                if regimes:
-                    st.caption(":material/restaurant: " + ", ".join(sorted(set(regimes))))
+        with st.container(key="plan-tables"):
+            for table, invites in repartition.items():
+                places = next(ligne["places"] for ligne in self.ctx.jour_j.salle["tables"] if ligne["nom"] == table)
+                regimes = sorted({invite["regime"] for invite in invites if invite["regime"] != "Aucun"})
+                noms = ", ".join(invite["nom"] for invite in invites) or "Personne pour l'instant"
+                regimes_html = f'<p class="regimes">{design.symbole_html("restaurant")}{escape(", ".join(regimes))}</p>' if regimes else ""
+                design.afficher_html(
+                    f'<article class="carte-table"><p class="nom">{escape(table)} <span class="chiffre">'
+                    f'{sum(personnes(invite) for invite in invites)}/{places}</span></p><p class="invites">{escape(noms)}</p>{regimes_html}</article>'
+                )
 
 
     def afficher_plan_salle(self):
@@ -335,7 +545,7 @@ class VuePlanning(Vue):
         self.afficher_amenagement(total)
 
         if not self.ctx.jour_j.salle["tables"]:
-            st.info("Commence par aménager la salle : nombre de tables, forme, table d'honneur.")
+            design.vide("Commence par aménager la salle : nombre de tables, forme, table d'honneur.")
             return
 
         repartition = self.ctx.jour_j.par_table(self.ctx.liste_invites.invites)
@@ -353,9 +563,10 @@ class VuePlanning(Vue):
             self.proposer_placement(a_placer)
 
         if non_places and len(non_places) < len(a_placer):
-            st.warning("Pas encore placés : " + ", ".join(invite["nom"] for invite in non_places))
+            design.bandeau("plan-non-places", "attention", "Pas encore placés :", ", ".join(invite["nom"] for invite in non_places))
 
-        st.markdown(plan_salle_html(self.disposition_salle(repartition)), unsafe_allow_html=True)
+        disposition = self.disposition_salle(repartition)
+        design.afficher_html(f'<div class="papier-plan">{plan_salle_html(disposition)}</div>{legende_plan_html(disposition)}')
         st.caption("Survole une table pour voir qui y est assis.")
 
         if a_placer:
@@ -414,15 +625,15 @@ class VuePlanning(Vue):
         design.indicateurs({"Tables": len(salle["tables"]), "Places": places, "Invités prévus": attendus}, {"Places"} if places < attendus else ())
 
         if places < attendus:
-            st.warning(f"Il manque {pluriel(attendus - places, 'place')} pour asseoir tout le monde.", icon=":material/chair:")
+            design.bandeau("salle-places", "attention", "Places :", f"il manque {pluriel(attendus - places, 'place')} pour asseoir tout le monde.", "chair")
 
         conflits = [f"{premier_nom} et {second_nom}" for premier_nom, second_nom in chevauchements(disposition)]
 
         if conflits:
-            st.warning(f"Ces éléments se chevauchent : {', '.join(conflits)}.", icon=":material/warning:")
+            design.bandeau("salle-chevauchements", "attention", "Chevauchement :", f"ces éléments se touchent : {', '.join(conflits)}.")
 
         if st.session_state.pop("deplacement_refuse", False):
-            st.error("Ce déplacement n'a pas pu être enregistré.", icon=":material/error:")
+            design.bandeau("salle-refus", "danger", "Déplacement refusé :", "il n'a pas pu être enregistré.")
 
 
     def afficher_salle_3d(self):
@@ -436,10 +647,13 @@ class VuePlanning(Vue):
         disposition = self.disposition_salle(jour_j.par_table(self.ctx.liste_invites.invites))
         couleurs = couleurs_salle(jour_j.salle, self.ctx.inspiration.moodboard)
         self.afficher_controle_salle(disposition)
-        salle_3d(
-            key="salle_3d", data={**disposition, "couleurs": couleurs, "marge": MARGE},
-            on_deplacement_change=self.deplacer_element
-        )
+
+        with st.container(key="salle-3d"):
+            salle_3d(
+                key="salle_3d", data={**disposition, "couleurs": couleurs, "marge": MARGE},
+                on_deplacement_change=self.deplacer_element
+            )
+
         st.caption("Chaise dorée : place occupée d'après le plan de table. Les positions sont aussi celles du Plan de salle.")
         self.afficher_couleurs_salle(couleurs)
         self.afficher_emplacements(disposition)

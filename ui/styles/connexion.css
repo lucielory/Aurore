@@ -1,0 +1,40 @@
+/* Page de connexion : logo, phrase d'accueil et carte du mot de passe, sur le ciel */
+
+.st-key-connexion-page {
+    width: 100%;
+    max-width: 420px;
+    margin: 14vh auto 0;
+    gap: 22px;
+}
+
+.st-key-connexion-page .logo {
+    justify-content: center;
+    gap: 14px;
+}
+
+.st-key-connexion-page .soleil-levant {
+    width: 40px;
+    height: 40px;
+}
+
+.st-key-connexion-page .logo-nom { font-size: 46px; }
+
+.st-key-connexion-page .logo-sous-titre {
+    margin-top: 10px;
+    text-align: center;
+}
+
+.st-key-connexion-page [data-testid="stForm"] {
+    padding: 26px 28px 28px;
+    box-shadow: var(--ombre-2);
+}
+
+.st-key-connexion-page [data-testid="stElementContainer"]:has([data-testid="stBaseButton-primaryFormSubmit"]),
+.st-key-connexion-page [data-testid="stElementContainer"]:has([data-testid="stBaseButton-primaryFormSubmit"]) > div,
+.stApp .st-key-connexion-page [data-testid="stBaseButton-primaryFormSubmit"] { width: 100%; }
+
+@media (max-width: 767px) {
+    .st-key-connexion-page { margin-top: 8vh; }
+
+    .st-key-connexion-page [data-testid="stForm"] { padding: 22px 18px; }
+}
