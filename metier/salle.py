@@ -1,3 +1,4 @@
+import re
 from typing import Any
 
 from metier.jour_j import TABLE_HONNEUR, personnes
@@ -36,6 +37,25 @@ EMPLACEMENTS = {
 }
 
 COULEURS_PAR_DEFAUT = {"nappe": "#FFFFFF", "accent": "#B8975A"}
+
+# Style de la salle 3D, propre à chaque client : chaises, housses, chemin de table et fleurs
+MODELES_CHAISE = ["Classique", "Napoléon III", "Bistrot", "Médaillon", "Transparente"]
+
+BLANC, VERDURE = "#FFFFFF", "#5E7A5A"
+
+STYLE_PAR_DEFAUT: dict[str, Any] = {
+    "chaise": MODELES_CHAISE[0],
+    "couleur_chaise": "#F1ECE4",
+    "housse": False,
+    "couleur_noeud": COULEURS_PAR_DEFAUT["accent"],
+    "chemin": True,
+    "couleur_chemin": COULEURS_PAR_DEFAUT["accent"],
+    "fleurs": [COULEURS_PAR_DEFAUT["accent"], BLANC, VERDURE]
+}
+
+NOMBRE_COULEURS_FLEURS = 3
+
+FORMAT_COULEUR = re.compile(r"#[0-9A-Fa-f]{6}")
 
 
 def objet(nom: str, genre: str, largeur: float, profondeur: float, **details: Any) -> dict:
@@ -177,3 +197,53 @@ def couleurs_salle(salle: dict, moodboard: dict) -> dict[str, str]:
     proposees = {**COULEURS_PAR_DEFAUT, **({"accent": teintes[0]} if teintes else {})}
 
     return {**proposees, **salle.get("couleurs", {})}
+
+
+def couleur_valide(valeur: Any) -> bool:
+    return isinstance(valeur, str) and bool(FORMAT_COULEUR.fullmatch(valeur))
+
+
+def nettoyer_style(style: dict) -> dict:
+    """Garde seulement les choix connus et bien formés : un style abîmé ne doit pas casser la salle 3D."""
+    propre: dict[str, Any] = {}
+
+    if style.get("chaise") in MODELES_CHAISE:
+        propre["chaise"] = style["chaise"]
+
+    for cle in ("couleur_chaise", "couleur_noeud", "couleur_chemin"):
+        if couleur_valide(style.get(cle)):
+            propre[cle] = style[cle]
+
+    for cle in ("housse", "chemin"):
+        if isinstance(style.get(cle), bool):
+            propre[cle] = style[cle]
+
+    fleurs = style.get("fleurs")
+
+    if isinstance(fleurs, list) and len(fleurs) == NOMBRE_COULEURS_FLEURS and all(couleur_valide(fleur) for fleur in fleurs):
+        propre["fleurs"] = fleurs
+
+    return propre
+
+
+def palette_fleurs(teintes: list[str], accent: str) -> list[str]:
+    # Les couleurs du mood board d'abord, complétées par le blanc et la verdure, sans doublon
+    palette: list[str] = []
+
+    for teinte in [accent, *teintes, BLANC, VERDURE]:
+        if couleur_valide(teinte) and teinte.upper() not in (couleur.upper() for couleur in palette):
+            palette.append(teinte)
+
+    return palette[:NOMBRE_COULEURS_FLEURS]
+
+
+def style_salle(salle: dict, moodboard: dict) -> dict:
+    """Couleurs et style de la salle 3D : les choix du client, sinon ce que propose le mood board."""
+    couleurs = couleurs_salle(salle, moodboard)
+    accent = couleurs["accent"]
+    teintes = [couleur.get("hex") for couleur in moodboard.get("couleurs", [])]
+    proposees = {
+        **STYLE_PAR_DEFAUT, "couleur_noeud": accent, "couleur_chemin": accent, "fleurs": palette_fleurs(teintes, accent)
+    }
+
+    return {**couleurs, **proposees, **nettoyer_style(salle.get("style") or {})}

@@ -22,7 +22,16 @@ from metier.jour_j import (
 )
 from metier.messages import fiche_publique
 from metier.rgpd import recap_anonyme, recap_sans_sante, recoit_donnees_sante, sante_partageable
-from metier.salle import EMPLACEMENTS, MARGE, chevauchements, couleurs_salle, disposer, tables_necessaires
+from metier.salle import (
+    EMPLACEMENTS,
+    MARGE,
+    MODELES_CHAISE,
+    chevauchements,
+    disposer,
+    nettoyer_style,
+    style_salle,
+    tables_necessaires,
+)
 from metier.salle import emplacement as emplacement_dans_la_salle
 from textes import CHOIX_TYPE_RDV, date_longue, pluriel
 from ui import composants, design
@@ -394,16 +403,45 @@ class VuePlanning(Vue):
                     st.rerun()
 
 
-    def afficher_couleurs_salle(self, couleurs):
-        with st.expander("Couleurs de la décoration", icon=":material/palette:"):
-            with st.form("form_couleurs_salle"):
-                gauche, droite = st.columns(2)
-                nappe = gauche.color_picker("Nappes", couleurs["nappe"])
-                accent = droite.color_picker("Fleurs et détails", couleurs["accent"])
+    def revenir_au_moodboard(self):
+        self.ctx.jour_j.definir_couleurs({})
+        self.ctx.jour_j.definir_style({})
 
-                if st.form_submit_button("Appliquer"):
+
+    def afficher_style_salle(self, style):
+        with st.expander("Style de la salle", icon=":material/palette:"):
+            st.caption("Propre à ce client. Sans choix de votre part, les couleurs viennent de son mood board.")
+
+            with st.form("form_style_salle"):
+                st.markdown("**Chaises**")
+                modele, couleur, housse, noeud = st.columns(4, vertical_alignment="bottom")
+                chaise = modele.selectbox("Modèle", MODELES_CHAISE, index=MODELES_CHAISE.index(style["chaise"]))
+                couleur_chaise = couleur.color_picker("Couleur des chaises", style["couleur_chaise"], help="Ou de la housse, si elle est cochée.")
+                avec_housse = housse.toggle("Housse avec nœud", value=style["housse"])
+                couleur_noeud = noeud.color_picker("Couleur du nœud", style["couleur_noeud"])
+
+                st.markdown("**Tables**")
+                nappe_col, accent_col, chemin_col, couleur_chemin_col = st.columns(4, vertical_alignment="bottom")
+                nappe = nappe_col.color_picker("Nappes", style["nappe"])
+                accent = accent_col.color_picker("Détails dorés", style["accent"], help="Piste, bar, arche, gâteau…")
+                avec_chemin = chemin_col.toggle("Chemin de table", value=style["chemin"])
+                couleur_chemin = couleur_chemin_col.color_picker("Couleur du chemin", style["couleur_chemin"])
+
+                st.markdown("**Fleurs des centres de table**")
+                fleurs = [
+                    colonne.color_picker(f"Couleur {numero}", teinte, key=f"fleur_{numero}")
+                    for numero, (colonne, teinte) in enumerate(zip(st.columns(3), style["fleurs"], strict=True), start=1)
+                ]
+
+                if st.form_submit_button("Appliquer", type="primary"):
                     self.ctx.jour_j.definir_couleurs({"nappe": nappe, "accent": accent})
+                    self.ctx.jour_j.definir_style(nettoyer_style({
+                        "chaise": chaise, "couleur_chaise": couleur_chaise, "housse": avec_housse, "couleur_noeud": couleur_noeud,
+                        "chemin": avec_chemin, "couleur_chemin": couleur_chemin, "fleurs": fleurs
+                    }))
                     st.rerun()
+
+            st.button("Reprendre les couleurs du mood board", icon=":material/restart_alt:", on_click=self.revenir_au_moodboard)
 
 
     def afficher_controle_salle(self, disposition):
@@ -434,14 +472,14 @@ class VuePlanning(Vue):
             return
 
         disposition = self.disposition_salle(jour_j.par_table(self.ctx.liste_invites.invites))
-        couleurs = couleurs_salle(jour_j.salle, self.ctx.inspiration.moodboard)
+        style = style_salle(jour_j.salle, self.ctx.inspiration.moodboard)
         self.afficher_controle_salle(disposition)
         salle_3d(
-            key="salle_3d", data={**disposition, "couleurs": couleurs, "marge": MARGE},
+            key="salle_3d", data={**disposition, "couleurs": style, "marge": MARGE},
             on_deplacement_change=self.deplacer_element
         )
-        st.caption("Chaise dorée : place occupée d'après le plan de table. Les positions sont aussi celles du Plan de salle.")
-        self.afficher_couleurs_salle(couleurs)
+        st.caption("Marque-place sur l'assiette : place occupée d'après le plan de table. Les positions sont aussi celles du Plan de salle.")
+        self.afficher_style_salle(style)
         self.afficher_emplacements(disposition)
 
         if jour_j.salle["positions"] and st.button("Revenir à la disposition automatique", icon=":material/restart_alt:"):

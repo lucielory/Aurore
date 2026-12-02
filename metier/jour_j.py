@@ -110,7 +110,7 @@ class JourJ:
     def __init__(self, emplacement: Emplacement) -> None:
         self.emplacement = emplacement
         self.deroule: list[dict] = []
-        self.salle: dict = {"tables": [], "elements": [], "placement": {}, "positions": {}, "couleurs": {}}
+        self.salle: dict = {"tables": [], "elements": [], "placement": {}, "positions": {}, "couleurs": {}, "style": {}}
         self.charger()
 
     def charger(self) -> None:
@@ -151,6 +151,11 @@ class JourJ:
 
     def definir_couleurs(self, couleurs: dict[str, str]) -> None:
         self.salle["couleurs"] = couleurs
+        self.sauvegarder()
+
+    def definir_style(self, style: dict) -> None:
+        # Le contenu est vérifié à la lecture (metier.salle.nettoyer_style) ; un dict vide revient au mood board
+        self.salle["style"] = style
         self.sauvegarder()
 
     def placer(self, souhaits: dict, invites: list[dict]) -> int:

@@ -42,34 +42,119 @@ function etiquette(groupe, texte, hauteur) {
     groupe.add(sprite);
 }
 
-function chaise(groupe, x, z, angle, occupee) {
+// Style propre à chaque client (metier/salle.py) : le dossier de la chaise est vers +z, la table vers -z
+const VERDURE = "#5E7A5A";
+
+const pied = (siege, materiau, x, z, rayon) => piece(siege, new THREE.CylinderGeometry(rayon, rayon, 0.44, 8), materiau, x, 0.22, z);
+const quatrePieds = (siege, materiau, ecart, rayon) => [-ecart, ecart].forEach((cote) => [-ecart, ecart].forEach((fond) => pied(siege, materiau, cote, fond, rayon)));
+
+const MODELES_CHAISE = {
+    "Classique": (siege, materiau) => {
+        boite(siege, 0.42, 0.06, 0.42, materiau, 0, 0.46, 0);
+        boite(siege, 0.42, 0.5, 0.05, materiau, 0, 0.72, 0.2);
+        [-0.17, 0.17].forEach((cote) => [-0.17, 0.17].forEach((fond) => boite(siege, 0.04, 0.44, 0.04, materiau, cote, 0.22, fond)));
+    },
+    // Fine et dorée, à barreaux : la chaise des mariages
+    "Napoléon III": (siege, materiau) => {
+        boite(siege, 0.4, 0.04, 0.4, materiau, 0, 0.46, 0);
+        quatrePieds(siege, materiau, 0.17, 0.015);
+        [-0.18, 0.18].forEach((cote) => piece(siege, new THREE.CylinderGeometry(0.015, 0.015, 0.52, 8), materiau, cote, 0.74, 0.19));
+        [0.62, 0.98].forEach((hauteur) => boite(siege, 0.38, 0.025, 0.025, materiau, 0, hauteur, 0.19));
+        [-0.09, 0, 0.09].forEach((x) => boite(siege, 0.015, 0.36, 0.015, materiau, x, 0.8, 0.19));
+    },
+    // Assise ronde et dossier en arceau
+    "Bistrot": (siege, materiau) => {
+        piece(siege, new THREE.CylinderGeometry(0.21, 0.21, 0.04, 24), materiau, 0, 0.46, 0);
+        quatrePieds(siege, materiau, 0.14, 0.018);
+        [-0.19, 0.19].forEach((cote) => piece(siege, new THREE.CylinderGeometry(0.018, 0.018, 0.22, 8), materiau, cote, 0.57, 0.17));
+        piece(siege, new THREE.TorusGeometry(0.19, 0.018, 8, 24, Math.PI), materiau, 0, 0.68, 0.17);
+    },
+    // Dossier ovale garni
+    "Médaillon": (siege, materiau) => {
+        boite(siege, 0.42, 0.07, 0.42, materiau, 0, 0.46, 0);
+        quatrePieds(siege, materiau, 0.17, 0.02);
+        [-0.1, 0.1].forEach((cote) => boite(siege, 0.03, 0.14, 0.03, materiau, cote, 0.56, 0.19));
+        piece(siege, new THREE.TorusGeometry(0.15, 0.025, 10, 32), materiau, 0, 0.82, 0.19).scale.set(1, 1.3, 1);
+        piece(siege, new THREE.CircleGeometry(0.15, 32), matiere("#F7F2EA", { side: THREE.DoubleSide }), 0, 0.82, 0.19).scale.set(1, 1.3, 1);
+    },
+    "Transparente": (siege, materiau) => MODELES_CHAISE.Classique(siege, materiau)
+};
+
+function materiauxChaises(couleurs) {
+    const finitions = {
+        "Napoléon III": { metalness: 0.45, roughness: 0.4 },
+        "Transparente": { transparent: true, opacity: 0.35, roughness: 0.1 }
+    };
+
+    return {
+        corps: matiere(couleurs.couleur_chaise, finitions[couleurs.chaise] || {}),
+        housse: matiere(couleurs.couleur_chaise, { roughness: 0.95 }),
+        noeud: matiere(couleurs.couleur_noeud, { roughness: 0.6 })
+    };
+}
+
+function chaiseHoussee(siege, materiaux) {
+    boite(siege, 0.46, 0.5, 0.46, materiaux.housse, 0, 0.25, 0);
+    boite(siege, 0.46, 0.56, 0.08, materiaux.housse, 0, 0.78, 0.2);
+    // Ruban et nœud à l'arrière du dossier
+    boite(siege, 0.48, 0.08, 0.1, materiaux.noeud, 0, 0.7, 0.2);
+    [-1, 1].forEach((cote) => {
+        piece(siege, new THREE.SphereGeometry(0.05, 10, 8), materiaux.noeud, cote * 0.05, 0.7, 0.26).scale.set(1.4, 0.8, 0.6);
+        boite(siege, 0.03, 0.18, 0.01, materiaux.noeud, cote * 0.03, 0.58, 0.26).rotation.z = cote * 0.25;
+    });
+}
+
+function chaise(groupe, x, z, angle, couleurs, materiaux) {
     const siege = new THREE.Group();
-    const materiau = occupee ? matiere("#B8975A", { metalness: 0.35, roughness: 0.45 }) : matiere("#F1ECE4");
-    boite(siege, 0.42, 0.06, 0.42, materiau, 0, 0.46, 0);
-    boite(siege, 0.42, 0.5, 0.05, materiau, 0, 0.72, 0.2);
-    [-0.17, 0.17].forEach((cote) => [-0.17, 0.17].forEach((fond) => boite(siege, 0.04, 0.44, 0.04, materiau, cote, 0.22, fond)));
+
+    if (couleurs.housse) {
+        chaiseHoussee(siege, materiaux);
+    } else {
+        (MODELES_CHAISE[couleurs.chaise] || MODELES_CHAISE.Classique)(siege, materiaux.corps);
+    }
+
     siege.position.set(x, 0, z);
     siege.rotation.y = angle;
     groupe.add(siege);
 }
 
-function centreDeTable(groupe, x, accent) {
+// Assiette devant chaque chaise ; un marque-place quand la place est attribuée dans le plan de table
+function couvert(groupe, x, z, angle, occupee, materiaux) {
+    const place = new THREE.Group();
+    piece(place, new THREE.CylinderGeometry(0.12, 0.12, 0.012, 24), materiaux.assiette, 0, 0.792, 0);
+
+    if (occupee) {
+        boite(place, 0.12, 0.065, 0.008, materiaux.carte, 0, 0.83, -0.06).rotation.x = -0.35;
+        boite(place, 0.12, 0.012, 0.009, materiaux.lisere, 0, 0.855, -0.07).rotation.x = -0.35;
+    }
+
+    place.position.set(x, 0, z);
+    place.rotation.y = angle;
+    groupe.add(place);
+}
+
+function centreDeTable(groupe, x, fleurs) {
     piece(groupe, new THREE.CylinderGeometry(0.07, 0.09, 0.26, 16), matiere("#FFFFFF", { transparent: true, opacity: 0.7 }), x, 0.92, 0);
 
-    for (let index = 0; index < 5; index += 1) {
-        const angle = (index / 5) * Math.PI * 2;
+    for (let index = 0; index < 6; index += 1) {
+        const angle = (index / 6) * Math.PI * 2;
         piece(
-            groupe, new THREE.SphereGeometry(0.1, 14, 10), matiere(index % 2 ? "#FFFFFF" : accent),
+            groupe, new THREE.SphereGeometry(0.1, 14, 10), matiere(fleurs[index % fleurs.length]),
             x + Math.cos(angle) * 0.11, 1.09 + (index % 2) * 0.06, Math.sin(angle) * 0.11
         );
     }
 
-    piece(groupe, new THREE.SphereGeometry(0.11, 14, 10), matiere("#5E7A5A"), x, 1.06, 0);
+    piece(groupe, new THREE.SphereGeometry(0.11, 14, 10), matiere(VERDURE), x, 1.06, 0);
 }
 
 function construireTable(groupe, table, couleurs) {
     const nappe = matiere(couleurs.nappe, { side: THREE.DoubleSide });
-    const accent = matiere(couleurs.accent);
+    const chemin = couleurs.chemin === false ? null : matiere(couleurs.couleur_chemin || couleurs.accent);
+    const fleurs = couleurs.fleurs || [couleurs.accent, "#FFFFFF", VERDURE];
+    const materiaux = {
+        ...materiauxChaises(couleurs),
+        assiette: matiere("#FFFFFF", { roughness: 0.3 }), carte: matiere("#FFFFFF"), lisere: matiere(couleurs.accent)
+    };
     const largeur = table.largeur * ECHELLE;
     const profondeur = table.profondeur * ECHELLE;
 
@@ -77,33 +162,37 @@ function construireTable(groupe, table, couleurs) {
         const rayon = largeur / 2;
         piece(groupe, new THREE.CylinderGeometry(rayon, rayon, 0.05, 48), nappe, 0, 0.76, 0);
         piece(groupe, new THREE.CylinderGeometry(rayon, rayon + 0.08, 0.72, 48, 1, true), nappe, 0, 0.39, 0);
-        piece(groupe, new THREE.CylinderGeometry(rayon * 0.4, rayon * 0.4, 0.01, 40), accent, 0, 0.795, 0);
+        if (chemin) piece(groupe, new THREE.CylinderGeometry(rayon * 0.4, rayon * 0.4, 0.01, 40), chemin, 0, 0.795, 0);
 
         for (let place = 0; place < table.places; place += 1) {
             const angle = (place / table.places) * Math.PI * 2;
-            chaise(groupe, Math.cos(angle) * (rayon + 0.35), Math.sin(angle) * (rayon + 0.35), Math.PI / 2 - angle, place < table.occupees);
+            const occupee = place < table.occupees;
+            chaise(groupe, Math.cos(angle) * (rayon + 0.35), Math.sin(angle) * (rayon + 0.35), Math.PI / 2 - angle, couleurs, materiaux);
+            couvert(groupe, Math.cos(angle) * (rayon - 0.17), Math.sin(angle) * (rayon - 0.17), Math.PI / 2 - angle, occupee, materiaux);
         }
 
-        centreDeTable(groupe, 0, couleurs.accent);
+        centreDeTable(groupe, 0, fleurs);
         return;
     }
 
     boite(groupe, largeur, 0.05, profondeur, nappe, 0, 0.76, 0);
     boite(groupe, largeur + 0.04, 0.72, profondeur + 0.04, nappe, 0, 0.38, 0);
-    boite(groupe, largeur, 0.01, profondeur * 0.3, accent, 0, 0.795, 0);
+    if (chemin) boite(groupe, largeur, 0.01, profondeur * 0.3, chemin, 0, 0.795, 0);
     const parCote = table.honneur ? table.places : Math.ceil(table.places / 2);
 
     for (let place = 0; place < table.places; place += 1) {
         const auFond = place < parCote;
         const rang = auFond ? place : place - parCote;
         const x = -largeur / 2 + (largeur / parCote) * (rang + 0.5);
-        chaise(groupe, x, (auFond ? -1 : 1) * (profondeur / 2 + 0.3), auFond ? Math.PI : 0, place < table.occupees);
+        const sens = auFond ? -1 : 1;
+        chaise(groupe, x, sens * (profondeur / 2 + 0.3), auFond ? Math.PI : 0, couleurs, materiaux);
+        couvert(groupe, x, sens * (profondeur / 2 - 0.17), auFond ? Math.PI : 0, place < table.occupees, materiaux);
     }
 
     const bouquets = Math.max(1, Math.round(largeur / 3));
 
     for (let index = 0; index < bouquets; index += 1) {
-        centreDeTable(groupe, -largeur / 2 + (largeur / bouquets) * (index + 0.5), couleurs.accent);
+        centreDeTable(groupe, -largeur / 2 + (largeur / bouquets) * (index + 0.5), fleurs);
     }
 }
 
