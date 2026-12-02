@@ -1,7 +1,6 @@
 import io
 import re
 from datetime import date
-from html import escape
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -287,7 +286,7 @@ def test_creer_puis_revoquer_un_acces_client():
 
 
 def test_interroger_un_document_affiche_ses_sources(monkeypatch):
-    page, dossier_id = ecran_du_mariage(onglet="prestataires", section="documents")
+    page, dossier_id = ecran_du_mariage(onglet="budget", section="documents")
     documents = Documents(emplacement(dossier_id, "documents_data"), chemin(dossier_id, "documents"))
     documents.ajouter("abc", "contrat.txt", b"Acompte 30 %", 1)
     reponses = [{"question": "Acompte ?", "reponse": "30 %", "sources": [{"document": "contrat.txt", "page": 1, "texte": "Acompte 30 %"}]}]
@@ -490,7 +489,7 @@ def test_au_lancement_aucun_client_n_est_ouvert():
 
     assert not page.exception
     assert page.session_state["dossier_actif"] is None
-    assert pages_du_menu(page) == ["accueil", "liste_clients", "prestataires", "statistiques"]
+    assert pages_du_menu(page) == ["accueil", "liste_clients", "statistiques"]
 
 
 def test_la_page_clients_ouvre_la_fiche_du_client_choisi():
@@ -506,14 +505,14 @@ def test_la_page_clients_ouvre_la_fiche_du_client_choisi():
 
 
 def test_fermer_le_client_revient_aux_pages_globales():
-    page, _ = ecran_du_mariage(onglet="prestataires")
+    page, _ = ecran_du_mariage(onglet="fiche")
     page.run()
     page.button(key="fermer_dossier").click().run()
 
     assert not page.exception
     assert page.session_state["dossier_actif"] is None
-    assert page.session_state["onglets_organisateur"] == ONGLETS["prestataires"]
-    assert pages_du_menu(page) == ["accueil", "liste_clients", "prestataires", "statistiques"]
+    assert page.session_state["onglets_organisateur"] == ONGLETS["accueil"]
+    assert pages_du_menu(page) == ["accueil", "liste_clients", "statistiques"]
 
 
 def test_aller_a_l_accueil_ferme_le_client():
@@ -523,22 +522,6 @@ def test_aller_a_l_accueil_ferme_le_client():
 
     assert not page.exception
     assert page.session_state["dossier_actif"] is None
-
-
-def test_le_carnet_commun_montre_tous_les_prestataires_et_leurs_clients():
-    dossier_id, carnet = dossier_avec_prestataires()
-    prestataire = carnet.prestataires[0]
-    page = nouvelle_page(onglet="prestataires").run()
-    textes = " ".join(texte.value for texte in page.markdown)
-
-    assert not page.exception
-    assert escape(prestataire["nom"]) in textes
-    assert any(bouton.key == f"carnet_{prestataire['id']}_{dossier_id}" for bouton in page.button)
-
-    page.button(key=f"carnet_{prestataire['id']}_{dossier_id}").click().run()
-
-    assert page.session_state["dossier_actif"] == dossier_id
-    assert page.session_state["onglets_organisateur"] == ONGLETS["prestataires"]
 
 
 def test_moodboard_cree_avec_ses_images(monkeypatch):

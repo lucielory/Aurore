@@ -135,7 +135,7 @@ def pluriel(nombre: float, singulier: str, forme_plurielle: str | None = None) -
 PAGES_SANS_DOSSIER = {"accueil", "liste_clients", "statistiques"}
 
 # Pages du menu quand aucun client n'est ouvert. « Prestataires » y montre alors tout le carnet commun.
-PAGES_GLOBALES = ["accueil", "liste_clients", "prestataires", "statistiques"]
+PAGES_GLOBALES = ["accueil", "liste_clients", "statistiques"]
 
 LIBELLES_PROFIL = {ORGANISATEUR: "Organisateur", CLIENTS: "Clients"}
 
@@ -146,7 +146,6 @@ ONGLETS = {
     "messages": ":material/mail: Messages",
     "fiche": ":material/folder_shared: Fiche client",
     "planning": ":material/event: Planning",
-    "prestataires": ":material/handshake: Prestataires",
     "budget": ":material/payments: Budget & devis",
     "invites": ":material/groups: Invités",
     "inspiration": ":material/palette: Inspiration & galerie",
@@ -163,7 +162,6 @@ LIBELLES_SECTIONS = {
     "deroule": ":material/schedule: Déroulé du jour J",
     "plan_salle": ":material/table_restaurant: Plan de salle",
     "salle_3d": ":material/view_in_ar: Salle 3D",
-    "prestataires": ":material/handshake: Carnet",
     "documents": ":material/description: Documents",
     "budget": ":material/payments: Budget",
     "devis": ":material/request_quote: Devis",

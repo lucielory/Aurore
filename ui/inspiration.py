@@ -24,7 +24,6 @@ from ui import composants, design
 from ui.contexte import Vue
 from ui.fiche import VueFiche
 from ui.messages import VueMessages
-from ui.prestataires import VuePrestataires
 
 
 DOSSIER_IMAGES = "moodboard"
@@ -289,11 +288,6 @@ class VueInspiration(Vue):
 
         if recommandation:
             self.afficher_recommandation(categorie, recommandation, lieu)
-            VuePrestataires(self.ctx).afficher_prestataire_form(
-                "Vous avez trouvé une adresse ? Ajoutez-la au carnet",
-                f"form_adresse_{categorie}",
-                CATEGORIES_BEAUTE[categorie]
-            )
 
 
     def analyser_photos(self, photos):

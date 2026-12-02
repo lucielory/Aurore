@@ -87,7 +87,7 @@ class VueDocuments(Vue):
 
     def afficher_documents(self):
         design.afficher_html(
-            '<p class="presta-intro ciel-masque">AURORE répond uniquement à partir des documents de ce dossier, en citant ses sources.</p>'
+            '<p class="docs-intro ciel-masque">AURORE répond uniquement à partir des documents de ce dossier, en citant ses sources.</p>'
         )
         self.afficher_import_document()
         design.titre_section("Documents du dossier")

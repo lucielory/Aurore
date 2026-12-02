@@ -209,7 +209,7 @@ class VueAccueil(Vue):
             f"double-{index}", "attention", "Conflit", f"{double['prestataire']} réservé deux fois le {date_lisible(double['date'])}",
             ", ".join(double["dossiers"]), symbole="warning"
         ):
-            st.button("Résoudre", key=f"double_{index}", type="primary", on_click=ouvrir_dossier, args=(double["dossier_id"], "prestataires"))
+            st.button("Résoudre", key=f"double_{index}", type="primary", on_click=ouvrir_dossier, args=(double["dossier_id"], "budget", "devis"))
 
 
     def afficher_chevauchement(self, index, premier, second):
@@ -572,7 +572,7 @@ class VueAccueil(Vue):
                     design.texte_ligne(libelle)
 
                     if libelle in par_libelle:
-                        self.bouton_ouvrir("Ouvrir ses prestataires", f"detail_double_{index}", par_libelle[libelle], "prestataires", "prestataires", False)
+                        self.bouton_ouvrir("Ouvrir ses devis", f"detail_double_{index}", par_libelle[libelle], "budget", "devis", False)
 
             st.caption("Vérifiez avec le prestataire qu'il peut assurer les deux événements, ou choisissez-en un autre pour l'un des clients.")
             return
