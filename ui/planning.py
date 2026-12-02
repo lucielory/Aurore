@@ -28,7 +28,7 @@ from metier.plan_photo import COTE_MAXIMAL_M, COTE_MINIMAL_M, TABLES_MAXIMALES, 
 from metier.rgpd import recap_anonyme, recap_sans_sante, recoit_donnees_sante, sante_partageable
 from metier.salle import EMPLACEMENTS, MARGE, UNITES_PAR_METRE, chevauchements, couleurs_salle, disposer, tables_necessaires
 from metier.salle import emplacement as emplacement_dans_la_salle
-from textes import CHOIX_TYPE_RDV, date_longue, pluriel
+from textes import CHOIX_TYPE_RDV, date_longue, message_erreur, pluriel
 from ui import composants, design
 from ui.commun import AUCUN, CONFIG_COLONNES_DEROULE, DELAI_BRIEFING_AUTOMATIQUE, FORMAT_DATE
 from ui.contexte import Vue
@@ -284,6 +284,10 @@ class VuePlanning(Vue):
         with st.spinner("AURORE lit l'image de la salle…"):
             try:
                 lecture = self.ctx.agent.lire_plan_salle(contenu, ELEMENTS_SALLE, FORMES_TABLE)
+            except APIError as erreur:
+                # Le plan actuel reste affiché : seule la lecture a échoué
+                st.warning(message_erreur(erreur), icon=":material/cloud_off:")
+                return
             except OSError:
                 lecture = {}
 

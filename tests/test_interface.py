@@ -387,6 +387,31 @@ def test_creer_la_salle_depuis_une_photo():
     assert any(texte.value.startswith("L'entrée est à gauche du plan.") for texte in page.caption)
 
 
+
+def lire_une_photo_pendant_une_panne():
+    from types import SimpleNamespace
+
+    import httpx
+    import streamlit as st
+    from groq import APIConnectionError
+
+    from ui.planning import VuePlanning
+
+    def panne(*arguments):
+        raise APIConnectionError(request=httpx.Request("POST", "https://api.groq.com"))
+
+    VuePlanning(SimpleNamespace(agent=SimpleNamespace(lire_plan_salle=panne))).lire_photo_salle(b"image")
+    st.write("Le plan reste affiché")
+
+
+def test_une_panne_pendant_la_lecture_de_la_photo_garde_le_plan():
+    page = AppTest.from_function(lire_une_photo_pendant_une_panne).run()
+
+    # Un avertissement, et la suite de la page s'affiche quand même
+    assert not page.exception
+    assert page.warning and "salle_photo" not in page.session_state
+    assert any(texte.value == "Le plan reste affiché" for texte in page.markdown)
+
 def test_rechercher_un_dossier_l_ouvre():
     page = nouvelle_page(onglet="accueil").run()
     dossier = next(dossier for dossier in lister() if dossier["noms"] == "Tom")
