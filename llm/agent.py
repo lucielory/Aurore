@@ -145,7 +145,11 @@ class AgentConversation(Agent):
                 "ou suppression, annonce précisément ce que tu vas faire et attends un « oui » explicite."
             )
 
-        fiche = avec_outils.fiche_evenement.infos_sans_historique() if avec_outils else None
+        fiche = None
+
+        if avec_outils:
+            fiche_evenement = avec_outils.fiche_evenement
+            fiche = fiche_evenement.infos_sans_historique() if profil == ORGANISATEUR else fiche_evenement.infos_pour_clients()
 
         if fiche:
             consignes += (

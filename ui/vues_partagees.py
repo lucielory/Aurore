@@ -3,7 +3,7 @@ from datetime import datetime
 import pandas as pd
 import streamlit as st
 
-from config.evenements import champs_du_type
+from config.evenements import CHAMPS_INTERNES, champs_du_type
 from metier.accueil import heure_lisible
 from metier.devis import date_lisible
 from textes import date_longue
@@ -30,7 +30,7 @@ class VuesPartagees(Vue):
 
     def afficher_recap_client(self):
         donnees = self.ctx.fiche_evenement.donnees
-        champs = champs_du_type(donnees)
+        champs = {cle: libelle for cle, libelle in champs_du_type(donnees).items() if cle not in CHAMPS_INTERNES}
 
         with st.container(key="partage-recap"):
             design.indicateurs({
@@ -85,7 +85,7 @@ class VuesPartagees(Vue):
                 width="stretch"
             )
 
-            if self.ctx.liste_invites.faire_part:
+            if self.ctx.liste_invites.faire_part and self.ctx.liste_invites.faire_part_valide:
                 design.titre_section("Texte du faire-part")
 
                 with design.carte("faire-part"):

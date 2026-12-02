@@ -173,7 +173,8 @@ class InterfaceUtilisateur(Vue):
 
         with st.expander("Récapitulatif du dossier"):
             texte_vide = DOSSIER_VIDE if profil == ORGANISATEUR else DOSSIER_VIDE_PARTAGE
-            design.afficher_html(details_dossier_html(affichage, CHAMPS_ESSENTIELS, details_dossier(donnees), texte_vide))
+            champs = details_dossier(donnees, prive=profil == ORGANISATEUR)
+            design.afficher_html(details_dossier_html(affichage, CHAMPS_ESSENTIELS, champs, texte_vide))
             nombre_echanges = len(donnees["historique"])
 
             if nombre_echanges:

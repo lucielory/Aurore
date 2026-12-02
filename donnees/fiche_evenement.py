@@ -17,6 +17,8 @@ CHAMPS_POUR_PRESTATAIRE = [
     *(cle for cle in CHAMPS_SPECIFIQUES if cle not in CHAMPS_INTERNES)
 ]
 
+CHAMPS_POUR_CLIENTS = [*CHAMPS_POUR_PRESTATAIRE, "budget"]
+
 
 # Ce que le client paie à l'organisatrice : interne, ni envoyé à l'IA ni modifiable par elle
 CHAMPS_HONORAIRES = ("honoraires", "honoraires_encaisses")
@@ -69,6 +71,10 @@ class FicheEvenement:
     def infos_pour_prestataire(self, avec_sante: bool = False) -> dict:
         infos = {cle: self.donnees[cle] for cle in CHAMPS_POUR_PRESTATAIRE}
         return infos if avec_sante else sans_sante(infos)
+
+    def infos_pour_clients(self) -> dict:
+        """Ce que l'IA peut dire au client : jamais la facturation, les prestataires ni les coordonnées."""
+        return {cle: self.donnees[cle] for cle in CHAMPS_POUR_CLIENTS}
 
     def infos_sans_historique(self, avec_sante: bool = False) -> dict:
         infos = {cle: valeur for cle, valeur in self.donnees.items() if cle not in CHAMPS_PROTEGES}
