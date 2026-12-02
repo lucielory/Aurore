@@ -13,6 +13,7 @@ from donnees.dossiers import NOM_SELECTION, chemin, emplacement, emplacement_acc
 from donnees.stockage import charger_donnees
 from llm.agent import AgentConversation
 from metier.acces import LiensAcces
+from metier.budget import Budget
 from metier.documents import Documents
 from metier.galerie import Galerie
 from metier.inspiration import Inspiration
@@ -355,6 +356,18 @@ def test_choisir_la_salle_puis_placer_le_dj():
     assert not page.exception
     assert "Table d'honneur" in charger_donnees(emplacement(dossier_id, "jour_j_data"), {})["salle"]["positions"]
 
+
+
+def test_le_budget_s_affiche_avec_deux_factures_du_meme_nom():
+    page, dossier_id = ecran_du_mariage(onglet="budget", section="budget")
+    budget = Budget(emplacement(dossier_id, "budget_data"))
+    poste = budget.postes[0]["nom"]
+    budget.ajouter_facture(poste, "Acompte en double", 100, "2027-01-01", False)
+    budget.ajouter_facture(poste, "Acompte en double", 100, "2027-01-01", False)
+    page.run()
+
+    assert not page.exception
+    assert any("Acompte en double" in texte.value for texte in page.markdown)
 
 def test_rechercher_un_dossier_l_ouvre():
     page = nouvelle_page(onglet="accueil").run()

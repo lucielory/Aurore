@@ -41,12 +41,15 @@ class Budget:
         self.sauvegarder()
 
     def marquer_payee(self, nom_poste: str, libelle: str) -> None:
-        for poste in self.postes:
-            if poste["nom"] == nom_poste:
-                for facture in poste["factures"]:
-                    if facture["libelle"] == libelle:
-                        facture["payee"] = True
-        self.sauvegarder()
+        # Deux factures peuvent porter le même libellé : on n'en règle qu'une
+        facture = next((
+            facture for poste in self.postes if poste["nom"] == nom_poste
+            for facture in poste["factures"] if facture["libelle"] == libelle and not facture["payee"]
+        ), None)
+
+        if facture:
+            facture["payee"] = True
+            self.sauvegarder()
 
     def facture_existe(self, libelle: str) -> bool:
         return any(facture["libelle"] == libelle for poste in self.postes for facture in poste["factures"])

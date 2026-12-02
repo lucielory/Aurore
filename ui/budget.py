@@ -45,12 +45,12 @@ class VueBudget(Vue):
             icone = ":material/warning:" if poste["montant_prevu"] and engage > poste["montant_prevu"] else ":material/check_circle:"
 
             with st.expander(f"{poste['nom']} — {montant(engage)} / {montant(poste['montant_prevu'])} {libelle_poste}", icon=icone):
-                for facture in poste["factures"]:
+                for rang, facture in enumerate(poste["factures"]):
                     a_payer = f":material/hourglass_top: à payer avant le {date_lisible(facture['echeance'])}"
                     statut = ":green[:material/check_circle:] payée" if facture["payee"] else a_payer
                     st.markdown(f"- {facture['libelle']} : {montant(facture['montant'])} ({statut})")
 
-                    if not facture["payee"] and not lecture_seule and st.button("Marquer payée", key=f"{cle}_payee_{poste['nom']}_{facture['libelle']}"):
+                    if not facture["payee"] and not lecture_seule and st.button("Marquer payée", key=f"{cle}_payee_{poste['nom']}_{rang}"):
                             budget.marquer_payee(poste["nom"], facture["libelle"])
                             st.rerun()
 
