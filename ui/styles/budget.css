@@ -1,0 +1,288 @@
+/* Budget & devis : bloc de chiffres, postes et devis en cartons de faire-part */
+
+.stApp :is(
+    .poste p,
+    .facture,
+    .devis p
+) {
+    margin: 0;
+    padding: 0;
+}
+
+/* Barres d'avancement : rail neutre, part engagée en dorure, part payée par-dessus */
+
+.barre {
+    position: relative;
+    height: 12px;
+    overflow: hidden;
+    border-radius: var(--rayon-xs);
+    background: var(--filet);
+}
+
+:root[data-theme="light"] .barre { background: var(--puits); }
+
+.barre span {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--part);
+    border-radius: inherit;
+    background: var(--dorure-1);
+    transform-origin: 0 50%;
+    animation: remplir 1.1s var(--sortie) 0.3s both;
+}
+
+.barre .paye { background: var(--dorure-4); }
+
+@keyframes remplir {
+    from { transform: scaleX(0); }
+}
+
+/* Bloc de chiffres : barre en tête de la légende, fils lumineux du carton de jour */
+
+[class*="st-key-resume-budget-"] { margin: 20px 0 12px; }
+
+.resume-budget { padding-top: 10px; }
+
+.resume-budget .barre {
+    grid-column: 1 / -1;
+    height: 10px;
+    margin-top: 14px;
+    border-radius: 8px;
+}
+
+:root[data-theme="light"] .resume-budget .barre { background: var(--filet); }
+
+:root[data-theme="light"] .resume-budget::after {
+    background:
+        repeating-linear-gradient(90deg, transparent 0 18px, var(--lueur-1) 30px, transparent 44px, var(--lueur-2) 58px, transparent 72px),
+        radial-gradient(30% 24% at 96% -2%, var(--lueur-1), transparent 75%);
+}
+
+/* Tête des postes : titre à plume et actions */
+
+.stApp [class*="st-key-tete-postes-"] {
+    justify-content: space-between;
+    margin: 6px 0 8px;
+}
+
+.stApp [class*="st-key-actions-postes-"] [data-testid="stPopoverButton"] div[aria-hidden="true"] { display: none; }
+
+/* Grilles de cartons */
+
+[class*="st-key-grille-postes-"],
+.st-key-grille-devis {
+    display: grid;
+    align-items: start;
+    gap: 22px;
+}
+
+[class*="st-key-grille-postes-"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.st-key-grille-devis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    margin-bottom: 18px;
+}
+
+/* Devis d'une même rangée à hauteur égale */
+
+.st-key-grille-devis [class*="st-key-enveloppe-"] { height: 100%; }
+
+.st-key-grille-devis [class*="st-key-enveloppe-"] > [data-testid="stLayoutWrapper"] { flex: 1; }
+
+.st-key-grille-devis [class*="st-key-carton-"] { height: 100%; }
+
+[class*="st-key-grille-postes-"] > *,
+.st-key-grille-devis > * {
+    width: auto;
+    min-width: 0;
+}
+
+/* Cartons : le poste se soulève au survol ; le jour, il garde des coins arrondis */
+
+[class*="st-key-enveloppe-poste-"] { transition: transform 0.18s var(--sortie); }
+
+[class*="st-key-enveloppe-poste-"]:hover { transform: translateY(-2px); }
+
+[class*="st-key-carton-poste-"] { padding: 26px 28px 14px; }
+
+:root[data-theme="light"] [class*="st-key-carton-poste-"] {
+    border-radius: var(--rayon-l);
+    mask: none;
+}
+
+[class*="st-key-carton-devis-"],
+[class*="st-key-carton-attendu-"] {
+    min-height: 230px;
+    padding: 24px 24px 22px;
+}
+
+/* Poste : nom, reste, barre, factures */
+
+.poste {
+    display: grid;
+    gap: 12px;
+}
+
+.poste-entete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 16px;
+}
+
+.stApp .poste-entete .nom {
+    margin-right: auto;
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: 32px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.01em;
+}
+
+.poste-entete .tag {
+    order: 3;
+    flex-basis: 100%;
+}
+
+.poste .reste {
+    color: var(--encre-2);
+    font-size: 14.5px;
+}
+
+.poste .reste b {
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: 24px;
+    font-weight: 500;
+}
+
+.poste .meta,
+.devis .meta {
+    color: var(--encre-3);
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+[class*="st-key-facture-"] {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px 12px;
+}
+
+.facture {
+    color: var(--encre);
+    font-size: 15px;
+    line-height: 1.55;
+}
+
+.facture .tag {
+    margin-right: 6px;
+    vertical-align: -3px;
+}
+
+.stApp [class*="st-key-facture-"] [data-testid="stBaseButton-secondary"] {
+    min-height: 34px;
+    padding: 0 14px;
+    font-size: 14px;
+}
+
+/* Devis : émetteur, montant, état, cachet, actions */
+
+.devis {
+    display: grid;
+    gap: 12px;
+}
+
+.devis-entete {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.devis .montant {
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: 32px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.devis-etats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+}
+
+.devis-etats .tag { white-space: normal; }
+
+.cachet {
+    flex: none;
+    width: 52px;
+    height: 52px;
+    margin: -4px 0 -8px auto;
+}
+
+.cachet .cire { fill: var(--dorure-2); }
+
+.cachet .empreinte {
+    fill: none;
+    stroke: color-mix(in srgb, var(--surface) 40%, transparent);
+    stroke-width: 1.5;
+}
+
+.cachet text {
+    fill: var(--surface);
+    font-family: var(--police-titre);
+    font-size: 22px;
+    font-weight: 500;
+}
+
+[class*="st-key-devis-actions-"] {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* Alertes de facture : l'action passe sous le texte sur mobile */
+
+@media (max-width: 767px) {
+    [class*="st-key-bandeau-facture-"] { flex-wrap: wrap; }
+
+    [class*="st-key-bandeau-facture-"] > [data-testid="stElementContainer"]:last-child { margin-left: 30px; }
+
+    .stApp [class*="st-key-tete-postes-"] {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    [class*="st-key-tete-postes-"] > [data-testid="stLayoutWrapper"],
+    .stApp [class*="st-key-actions-postes-"],
+    [class*="st-key-actions-postes-"] [data-testid="stPopover"],
+    [class*="st-key-actions-postes-"] [data-testid="stPopover"] > div,
+    .stApp [class*="st-key-actions-postes-"] [data-testid="stPopoverButton"] { width: 100%; }
+
+    [class*="st-key-grille-postes-"],
+    .st-key-grille-devis { grid-template-columns: minmax(0, 1fr); }
+
+    [class*="st-key-carton-poste-"] { padding: 22px 20px 12px; }
+
+    [class*="st-key-carton-devis-"],
+    [class*="st-key-carton-attendu-"] {
+        min-height: 0;
+        padding: 22px 20px 20px;
+    }
+
+    .stApp [class*="st-key-facture-"] [data-testid="stBaseButton-secondary"] { min-height: 44px; }
+}
+
+@media (min-width: 768px) and (max-width: 1100px) {
+    .st-key-grille-devis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [class*="st-key-enveloppe-poste-"]:hover { transform: none; }
+}

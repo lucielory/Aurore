@@ -1,7 +1,9 @@
+from html import escape
+
 import streamlit as st
 
 from donnees.dossiers import libelle_dossier
-from metier.accueil import clients_par_prestataire, doubles_reservations
+from metier.accueil import clients_par_prestataire
 from metier.devis import date_lisible
 from metier.prestataires import (
     CATEGORIES,
@@ -14,8 +16,17 @@ from metier.prestataires import (
 )
 from textes import montant, pluriel
 from ui import composants, design
-from ui.commun import AUCUN, FORMAT_DATE, ICONES_STATUT, ouvrir_dossier
+from ui.commun import AUCUN, FORMAT_DATE, ouvrir_dossier
 from ui.contexte import Vue
+
+
+ETATS_STATUT = {
+    "À contacter": ("info", "radio_button_unchecked"),
+    "Devis demandé": ("attention", "hourglass_top"),
+    "Devis reçu": ("info", "description"),
+    "Réservé": ("ok", "check_circle"),
+    "Refusé": ("danger", "cancel")
+}
 
 
 def tarif_general(prestataire):
@@ -33,40 +44,55 @@ def interpreter_choix(choix, fiches, du_dossier, disponibles):
     if any(meme_nom(prestataire["nom"], choix) for prestataire in du_dossier):
         return DANS_LE_DOSSIER, None
 
-    # Nom tapé à la main mais déjà connu (dans une autre catégorie par exemple) : on reprend sa fiche plutôt qu'un doublon
     existant = next((fiche for fiche in disponibles if meme_nom(fiche["nom"], choix)), None)
 
     return (DEJA_CONNU, existant) if existant else (NOUVEAU, None)
 
 
 def tarif_du_dossier(prestataire):
-    """« ~7 800 € pour ce dossier (65 €/pers) », ou le tarif général si le total n'est pas encore connu."""
-    general = tarif_general(prestataire) if prestataire.get("unite_tarif") != UNITE_PAR_DEFAUT else ""
+    """« 65 €/pers » quand le tarif n'est pas un forfait, « total à définir » tant que le total du dossier n'est pas connu."""
+    general = tarif_general(prestataire) if prestataire.get("unite_tarif", UNITE_PAR_DEFAUT) != UNITE_PAR_DEFAUT else ""
 
-    if prestataire["tarif_indicatif"]:
-        return f":material/euro: ~{montant(prestataire['tarif_indicatif'])} pour ce dossier" + (f" ({general})" if general else "")
+    if prestataire.get("tarif_indicatif"):
+        return general
 
-    return f":material/euro: {general} · total à définir" if general else ""
+    return f"{general} · total à définir" if general else ""
+
+
+def entete_prestataire_html(prestataire):
+    meta = " · ".join(
+        texte for texte in [
+            prestataire["categorie"],
+            prestataire.get("specialite") or "",
+            prestataire["contact"],
+            tarif_du_dossier(prestataire),
+            f"poste {prestataire['poste_budget']}" if prestataire["poste_budget"] else ""
+        ] if texte
+    )
+    tarif = f'<p class="presta-tarif chiffre">~{escape(montant(prestataire["tarif_indicatif"]))}</p>' if prestataire["tarif_indicatif"] else ""
+
+    return (
+        f'<div class="presta-entete"><div>{design.titre_carte_html(prestataire["nom"])}'
+        f'<p class="presta-meta">{escape(meta)}</p></div>{tarif}</div>'
+    )
+
+
+def statut_html(prestataire):
+    etat, symbole = ETATS_STATUT[prestataire["statut"]]
+    depuis = f" depuis le {date_lisible(prestataire['statut_depuis'])}" if prestataire.get("statut_depuis") else ""
+
+    return design.tag_html(f"{prestataire['statut']}{depuis}", etat, symbole)
 
 
 class VueCarnetCommun(Vue):
     """Tous les prestataires, quand aucun client n'est ouvert."""
 
     def afficher_fiche(self, prestataire, clients):
-        with st.container(border=True):
-            details = [
-                texte for texte in [
-                    f":material/person: {prestataire.get('contact')}" if prestataire.get("contact") else "",
-                    f":material/euro: ~{montant(prestataire['tarif_indicatif'])}" if prestataire.get("tarif_indicatif") else ""
-                ] if texte
-            ]
-            st.markdown(f"**{prestataire['nom']}**")
-
-            if details:
-                st.caption(" · ".join(details))
+        with design.carte(f"presta-carnet-{prestataire['id']}"):
+            design.afficher_html(entete_prestataire_html({"contact": "", "tarif_indicatif": 0, **prestataire, "poste_budget": None}))
 
             if prestataire.get("notes"):
-                st.markdown(f":material/notes: {prestataire['notes']}")
+                design.afficher_html(f'<p class="presta-notes">{escape(prestataire["notes"])}</p>')
 
             composants.afficher_boutons_contact(prestataire.get("telephone"), prestataire.get("email"), prestataire.get("lien"))
 
@@ -105,31 +131,31 @@ class VueCarnetCommun(Vue):
     def afficher_carnet(self):
         design.grand_titre("Prestataires", intro="Votre carnet commun à tous les clients. Ouvrez un client pour voir ceux qu'il a choisis.")
         clients = clients_par_prestataire()
-        recherche, filtre = st.columns([3, 2], vertical_alignment="bottom")
-        texte = recherche.text_input("Rechercher un prestataire", placeholder="Nom, notes…").strip().lower()
-        categories = filtre.multiselect("Catégories", CATEGORIES, placeholder="Toutes")
-
-        prestataires = [
-            prestataire for prestataire in self.ctx.annuaire.prestataires
-            if (not categories or prestataire["categorie"] in categories)
-            and texte in f"{prestataire['nom']} {prestataire.get('notes') or ''}".lower()
-        ]
-        st.caption(pluriel(len(prestataires), "prestataire"))
+        with design.carte("carnet-filtres"):
+            recherche, filtre = st.columns([3, 2], vertical_alignment="bottom")
+            texte = recherche.text_input("Rechercher un prestataire", placeholder="Nom, notes…").strip().lower()
+            categories = filtre.multiselect("Catégories", CATEGORIES, placeholder="Toutes")
+            prestataires = [
+                prestataire for prestataire in self.ctx.annuaire.prestataires
+                if (not categories or prestataire["categorie"] in categories)
+                and texte in f"{prestataire['nom']} {prestataire.get('notes') or ''}".lower()
+            ]
+            st.caption(pluriel(len(prestataires), "prestataire"))
 
         if not self.ctx.annuaire.prestataires:
-            design.vide("Le carnet est vide. Ajoutez un premier prestataire ci-dessous.")
+            design.vide("Ajoutez un premier prestataire ci-dessous.", "Le carnet est vide")
 
-        # Une catégorie inconnue (venue d'une autre version) reste affichée, à la fin
         inconnues = sorted({prestataire["categorie"] for prestataire in prestataires} - set(CATEGORIES))
 
-        for categorie in CATEGORIES + inconnues:
+        for rang, categorie in enumerate(CATEGORIES + inconnues):
             membres = sorted((p for p in prestataires if p["categorie"] == categorie), key=lambda p: p["nom"].lower())
 
             if membres:
                 design.titre_section(categorie)
 
-                for prestataire in membres:
-                    self.afficher_fiche(prestataire, clients.get(prestataire["id"], []))
+                with st.container(key=f"presta-grille-{rang}"):
+                    for prestataire in membres:
+                        self.afficher_fiche(prestataire, clients.get(prestataire["id"], []))
 
         self.afficher_ajout()
 
@@ -141,8 +167,7 @@ class VuePrestataires(Vue):
 
 
     def afficher_resume_carnet(self):
-        compteurs = self.ctx.carnet.compter_par_statut()
-        design.indicateurs({f"{ICONES_STATUT[statut]} {statut}": compteurs[statut] for statut in STATUTS})
+        design.indicateurs(self.ctx.carnet.compter_par_statut())
 
 
     def afficher_ajout_facture_prestataire(self, prestataire):
@@ -186,24 +211,10 @@ class VuePrestataires(Vue):
                     st.rerun()
 
 
-    def afficher_prestataire(self, prestataire, doubles):
-        with st.container(border=True):
-            infos, statut = st.columns([3, 2])
-            infos.markdown(f"**{prestataire['nom']}** {ICONES_STATUT[prestataire['statut']]}")
-
-            details = [
-                texte for texte in [
-                    f":material/star: {prestataire['specialite']}" if prestataire["specialite"] else "",
-                    f":material/person: {prestataire['contact']}" if prestataire["contact"] else "",
-                    tarif_du_dossier(prestataire),
-                    f":material/folder: {prestataire['poste_budget']}" if prestataire["poste_budget"] else ""
-                ] if texte
-            ]
-
-            if details:
-                infos.caption(" · ".join(details))
-
-            nouveau_statut = statut.selectbox(
+    def afficher_statut(self, prestataire):
+        with st.container(key=f"presta-statut-{prestataire['id']}", horizontal=True, vertical_alignment="center"):
+            design.afficher_html(statut_html(prestataire))
+            nouveau_statut = st.selectbox(
                 "Statut",
                 STATUTS,
                 index=STATUTS.index(prestataire["statut"]),
@@ -211,21 +222,30 @@ class VuePrestataires(Vue):
                 label_visibility="collapsed"
             )
 
-            if nouveau_statut != prestataire["statut"]:
-                self.ctx.changer_statut_prestataire(prestataire, nouveau_statut)
-                st.rerun()
+        if nouveau_statut != prestataire["statut"]:
+            self.ctx.changer_statut_prestataire(prestataire, nouveau_statut)
+            st.rerun()
 
-            for double in doubles:
-                autres = [dossier for dossier in double["dossiers"] if dossier != libelle_dossier(self.ctx.fiche_evenement.donnees)]
 
-                if meme_nom(double["prestataire"], prestataire["nom"]) and autres:
-                    st.warning(
-                        f"Aussi réservé le {date_lisible(double['date'])} pour : {', '.join(autres)}.",
-                        icon=":material/event_busy:"
-                    )
+    def afficher_conflits(self, prestataire, doubles):
+        for double in doubles:
+            autres = [dossier for dossier in double["dossiers"] if dossier != libelle_dossier(self.ctx.fiche_evenement.donnees)]
+
+            if meme_nom(double["prestataire"], prestataire["nom"]) and autres:
+                design.afficher_html(design.tag_html(
+                    f"Conflit : aussi réservé le {date_lisible(double['date'])} pour {', '.join(autres)}",
+                    "attention", "event_busy"
+                ))
+
+
+    def afficher_prestataire(self, prestataire, doubles):
+        with design.carte(f"presta-{prestataire['id']}"):
+            design.afficher_html(entete_prestataire_html(prestataire))
+            self.afficher_statut(prestataire)
+            self.afficher_conflits(prestataire, doubles)
 
             if prestataire["notes"]:
-                st.markdown(f":material/notes: {prestataire['notes']}")
+                design.afficher_html(f'<p class="presta-notes">{escape(prestataire["notes"])}</p>')
 
             demarches = demarches_a_prevoir(prestataire)
 
@@ -236,20 +256,17 @@ class VuePrestataires(Vue):
                 )
 
             composants.afficher_boutons_contact(prestataire["telephone"], prestataire["email"], prestataire["lien"])
-
             self.afficher_conditions(prestataire)
 
             if prestataire["statut"] == "Réservé":
                 self.afficher_ajout_facture_prestataire(prestataire)
 
-            if st.button("Retirer de ce dossier", key=f"suppr_presta_{prestataire['id']}", help="Le prestataire reste dans le carnet commun."):
+            if st.button(
+                "Retirer de ce dossier", key=f"suppr_presta_{prestataire['id']}", type="tertiary",
+                icon=":material/remove_circle:", help="Le prestataire reste dans le carnet commun."
+            ):
                 self.ctx.carnet.supprimer(prestataire["id"])
                 st.rerun()
-
-
-    def afficher_prestataire_form(self, titre="Ajouter un prestataire", cle="form_prestataire", categorie_defaut=CATEGORIES[0]):
-        with st.expander(titre, icon=":material/add:"):
-            self.formulaire_nouveau_prestataire(cle, categorie_defaut)
 
 
     def formulaire_nouveau_prestataire(self, cle, categorie_defaut, nom_defaut="", au_succes=None):
@@ -288,8 +305,8 @@ class VuePrestataires(Vue):
                 st.rerun()
 
 
-    def ajoute(self):
-        # Une nouvelle clé remet les deux listes à zéro après un ajout
+    @staticmethod
+    def ajoute():
         st.session_state["version_ajout_prestataire"] = st.session_state.get("version_ajout_prestataire", 0) + 1
 
 
@@ -303,7 +320,7 @@ class VuePrestataires(Vue):
         st.caption(" · ".join(filter(None, details)) or "Fiche sans coordonnées pour l'instant.")
 
         if fiche.get("notes"):
-            st.caption(f":material/notes: {fiche['notes']}")
+            st.caption(fiche["notes"])
 
         st.button(
             "Ajouter à ce dossier", key=f"ajouter_existant_{fiche['id']}", icon=":material/add:", type="primary",
@@ -317,7 +334,7 @@ class VuePrestataires(Vue):
         disponibles = self.ctx.carnet.disponibles()
         nombres = {categorie: sum(fiche["categorie"] == categorie for fiche in disponibles) for categorie in CATEGORIES}
 
-        with st.expander("Ajouter un prestataire", icon=":material/add:", expanded=not self.ctx.carnet.prestataires):
+        with design.carte("presta-ajout"), st.expander("Ajouter un prestataire", icon=":material/add:", expanded=not self.ctx.carnet.prestataires):
             gauche, droite = st.columns(2)
             categorie = gauche.selectbox(
                 "1. Catégorie", CATEGORIES, index=None, placeholder="Choisir une catégorie",
@@ -355,24 +372,33 @@ class VuePrestataires(Vue):
                 self.afficher_fiche_existante(fiche)
                 return
 
-            st.markdown(f"**Nouveau prestataire : {choix}** — complétez sa fiche, elle rejoint aussi le carnet commun.")
+            design.afficher_html(design.titre_carte_html(f"Nouveau prestataire : {choix}"))
+            st.caption("Complétez sa fiche : elle rejoint aussi le carnet commun.")
             self.formulaire_nouveau_prestataire(f"form_nouveau_{version}", categorie, choix, self.ajoute)
 
 
     def afficher_prestataires(self):
-        st.caption("Le carnet est commun à tous vos dossiers ; le statut, le tarif et le poste de budget sont propres à ce dossier.")
+        design.afficher_html(
+            '<p class="presta-intro ciel-masque">Le carnet est commun à tous vos dossiers ; '
+            "le statut, le tarif et le poste de budget sont propres à ce dossier.</p>"
+        )
 
-        if not self.ctx.carnet.prestataires:
-            design.vide("Aucun prestataire dans ce dossier. Choisissez-en dans le carnet commun ou ajoutez-en un nouveau.")
-        else:
+        if self.ctx.carnet.prestataires:
             self.afficher_resume_carnet()
 
-        doubles = [double for double in doubles_reservations() if double["date"] == self.ctx.fiche_evenement.donnees["date"]]
-
-        for categorie, membres in self.ctx.carnet.par_categorie().items():
-            design.titre_section(categorie)
-
-            for prestataire in membres:
-                self.afficher_prestataire(prestataire, doubles)
-
+        design.titre_section("Prestataires du dossier")
         self.afficher_ajout_prestataire()
+
+        if not self.ctx.carnet.prestataires:
+            design.vide(
+                "Choisissez-en dans le carnet commun ou ajoutez-en un nouveau.",
+                "Aucun prestataire dans ce dossier"
+            )
+            return
+
+        doubles = [double for double in self.ctx.synthese["doubles_reservations"] if double["date"] == self.ctx.fiche_evenement.donnees["date"]]
+
+        with st.container(key="presta-grille"):
+            for membres in self.ctx.carnet.par_categorie().values():
+                for prestataire in membres:
+                    self.afficher_prestataire(prestataire, doubles)

@@ -30,7 +30,7 @@ function etiquette(groupe, texte, hauteur) {
     contexte.lineWidth = 3;
     contexte.strokeRect(16, 16, 480, 80);
     contexte.fillStyle = "#141210";
-    contexte.font = "500 60px Jost, Arial, sans-serif";
+    contexte.font = "500 60px Rubik, Arial, sans-serif";
     contexte.textAlign = "center";
     contexte.textBaseline = "middle";
     contexte.fillText(texte, 256, 58, 460);
@@ -245,7 +245,8 @@ function creerSalle(racine) {
     };
 
     function ambiance() {
-        scene.background = new THREE.Color(mode.soiree ? "#1B1714" : "#FAF7F2");
+        const style = getComputedStyle(racine);
+        scene.background = new THREE.Color(mode.soiree ? style.getPropertyValue("--salle-soiree").trim() : style.backgroundColor);
         ciel.intensity = mode.soiree ? 0.3 : 0.72;
         soleil.intensity = mode.soiree ? 0.08 : 0.38;
         if (guirlandes) guirlandes.visible = mode.soiree;
@@ -455,6 +456,8 @@ function creerSalle(racine) {
     rendu.domElement.addEventListener("pointerleave", () => { bulle.style.display = "none"; });
     const observateur = new ResizeObserver(() => donnees && dimensionner());
     observateur.observe(cadre.parentElement);
+    const changementDeTheme = new MutationObserver(() => donnees && ambiance());
+    changementDeTheme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
     (function animer() {
         boucle = requestAnimationFrame(animer);
@@ -474,6 +477,7 @@ function creerSalle(racine) {
         fermer() {
             cancelAnimationFrame(boucle);
             observateur.disconnect();
+            changementDeTheme.disconnect();
             if (contenu) liberer(contenu);
             rendu.dispose();
             rendu.domElement.remove();

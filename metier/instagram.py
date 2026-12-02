@@ -26,11 +26,11 @@ CHEMIN_PUBLIC = "app/static/publications"
 
 COTE_CARTE = 1080
 MARGE_CARTE = 110
-FOND_CARTE = "#2B0E20"
-OR_CARTE = "#C79A5B"
-TEXTE_CARTE = "#F8F1EE"
-GRIS_CARTE = "#C9B8BF"
-MOTIF_POLICE = "SourceSerifVariable-Roman*.woff2"
+FOND_CARTE = "#0D1220"
+DORURE_CARTE = "#F2CF7E"
+TEXTE_CARTE = "#F3EDE0"
+GRIS_CARTE = "#A9AAC4"
+MOTIF_POLICE = "SourceSansVF-Upright*.woff2"
 
 
 class ErreurInstagram(RuntimeError):
@@ -48,7 +48,7 @@ class CarteTemoignage:
     @staticmethod
     @functools.cache
     def fichier_police() -> Path | None:
-        """La police Source Serif livrée avec Streamlit (licence OFL).
+        """La police Source Sans livrée avec Streamlit (licence OFL).
 
         La police par défaut de Pillow n'a ni « é » ni « à ». On cherche
         le fichier sans importer Streamlit : metier/ n'en dépend pas.
@@ -120,7 +120,7 @@ class CarteTemoignage:
 
         for index in range(self.note):
             x = COTE_CARTE / 2 + (index - (self.note - 1) / 2) * 70
-            dessin.polygon(self.etoile((x, y - 110), 26), fill=OR_CARTE)
+            dessin.polygon(self.etoile((x, y - 110), 26), fill=DORURE_CARTE)
 
         for ligne in lignes:
             dessin.text(
@@ -132,7 +132,7 @@ class CarteTemoignage:
         if self.auteur:
             dessin.text(
                 (COTE_CARTE / 2, y + 50), f"— {self.auteur}",
-                font=self.police(40), fill=OR_CARTE, anchor="ma"
+                font=self.police(40), fill=DORURE_CARTE, anchor="ma"
             )
 
         dessin.text(

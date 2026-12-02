@@ -20,6 +20,18 @@ def test_engage_additionne_les_factures_du_poste(tmp_path):
     assert budget.total_engage() == 5000
 
 
+def test_total_paye_additionne_les_factures_payees_de_tous_les_postes(tmp_path):
+    budget = budget_traiteur(tmp_path)
+    assert budget.total_paye() == 0
+
+    budget.ajouter_poste("Fleuriste", 1500)
+    budget.ajouter_facture("Traiteur", "Acompte", 1500, "2026-12-01", True)
+    budget.ajouter_facture("Traiteur", "Solde", 3500, "2026-12-20", False)
+    budget.ajouter_facture("Fleuriste", "Arche", 650, "2026-12-05", True)
+
+    assert budget.total_paye() == 2150
+
+
 def test_factures_a_payer_triees_par_echeance(tmp_path):
     budget = budget_traiteur(tmp_path)
     dans_dix_jours = (date.today() + timedelta(days=10)).isoformat()

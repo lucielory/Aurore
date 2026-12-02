@@ -1,4 +1,5 @@
 import uuid
+from html import escape
 
 import streamlit as st
 
@@ -7,6 +8,36 @@ from metier.messages import MODIFIABLES, TYPES_MESSAGE, destinataire_clients, de
 from ui import composants, design
 from ui.commun import resume_contexte
 from ui.contexte import Vue
+
+
+ETIQUETTES = {
+    "à préparer": ("info", "schedule"),
+    "brouillon": ("neutre", "edit_note"),
+    "à valider": ("attention", "rate_review"),
+    "validé": ("ok", "task_alt")
+}
+
+
+CONSIGNE_RELECTURE = "Rien ne part sans votre validation : relisez, corrigez si besoin, puis validez."
+
+CONSIGNE_ENVOI = "Ces boutons ouvrent WhatsApp ou votre messagerie avec le texte prêt : c'est vous qui envoyez."
+
+
+def texte_html(texte):
+    return escape(texte).replace("\n", "<br>")
+
+
+def entete_message(message, statut, detail=""):
+    etat, symbole = ETIQUETTES[statut]
+    meta = " · ".join(filter(None, [f"Pour {message['destinataire']}", detail]))
+    design.afficher_html(
+        f'<div class="entete-message"><div>{design.titre_carte_html(TYPES_MESSAGE[message["type"]])}'
+        f'<p class="meta">{escape(meta)}</p></div>{design.tag_html(statut, etat, symbole)}</div>'
+    )
+
+
+def actions(cle):
+    return st.container(key=f"actions-message-{cle}", horizontal=True, vertical_alignment="center")
 
 
 class VueMessages(Vue):
@@ -51,90 +82,105 @@ class VueMessages(Vue):
         st.rerun()
 
 
-    def afficher_suggestions(self, suggestions):
-        design.titre_section(":material/notifications: À préparer")
+    def afficher_suggestion(self, suggestion_message):
+        cle = suggestion_message["cle"]
 
-        if not suggestions:
-            design.vide("Rien à préparer pour l'instant.")
+        with design.carte(f"preparer-{cle}"):
+            detail = resume_contexte(suggestion_message["contexte"])
+            entete_message(suggestion_message, "à préparer", "" if detail == suggestion_message["destinataire"] else detail)
 
-        for suggestion_message in suggestions:
-            with st.container(border=True):
-                st.markdown(f"**{TYPES_MESSAGE[suggestion_message['type']]}** → {suggestion_message['destinataire']}")
-                st.caption(resume_contexte(suggestion_message["contexte"]))
-                bouton_rediger, bouton_ignorer = st.columns([3, 1])
-
-                if bouton_rediger.button("Rédiger avec AURORE", icon=":material/edit:", key=f"rediger_{suggestion_message['cle']}"):
+            with actions(f"preparer-{cle}"):
+                if st.button("Rédiger avec AURORE", icon=":material/edit:", type="primary", key=f"rediger_{cle}"):
                     self.rediger(suggestion_message)
 
-                if bouton_ignorer.button("Ignorer", key=f"ignorer_{suggestion_message['cle']}"):
+                if st.button("Ignorer", type="tertiary", key=f"ignorer_{cle}"):
                     self.ctx.messagerie.ajouter(suggestion_message, "", "annulé")
                     st.rerun()
 
 
-    def afficher_a_valider(self):
-        design.titre_section(":material/rate_review: À relire et valider")
-        st.caption("Rien ne part sans votre validation : relisez, corrigez si besoin, puis validez.")
-        messages = self.ctx.messagerie.par_statut(*MODIFIABLES)
+    def afficher_suggestions(self, suggestions):
+        design.titre_section("À préparer")
+
+        if not suggestions:
+            design.vide("Rien à préparer pour l'instant.")
+            return
+
+        with st.container(key="liste-a-preparer"):
+            for suggestion_message in suggestions:
+                self.afficher_suggestion(suggestion_message)
+
+
+    def afficher_a_relire(self, message):
+        with design.carte(f"relire-{message['id']}"):
+            entete_message(message, message["statut"])
+            contenu = st.text_area(
+                "Message", value=message["contenu"], height=180, label_visibility="collapsed",
+                key=f"contenu_{message['id']}_{hash(message['contenu'])}"
+            )
+
+            if contenu != message["contenu"]:
+                self.ctx.messagerie.modifier_contenu(message["id"], contenu)
+
+            with actions(f"relire-{message['id']}"):
+                if message["statut"] == "brouillon":
+                    if st.button("Prêt à relire", icon=":material/rate_review:", type="primary", key=f"relire_{message['id']}"):
+                        self.changer_statut_message(message, "à valider")
+                elif st.button("Valider", icon=":material/task_alt:", type="primary", key=f"valider_{message['id']}"):
+                    self.changer_statut_message(message, "validé")
+
+                if st.button("Réécrire avec AURORE", icon=":material/refresh:", key=f"reecrire_{message['id']}"):
+                    self.reecrire(message)
+
+                if st.button("Annuler", type="tertiary", key=f"annuler_{message['id']}"):
+                    self.changer_statut_message(message, "annulé")
+
+
+    def afficher_a_valider(self, messages):
+        design.titre_section("À relire et valider")
+        design.afficher_html(f'<p class="consigne-messages ciel-masque">{CONSIGNE_RELECTURE}</p>')
 
         if not messages:
             design.vide("Aucun message à relire.")
 
         for message in messages:
-            with st.container(border=True):
-                badge = ":gray[brouillon]" if message["statut"] == "brouillon" else ":orange[à valider]"
-                st.markdown(f"**{TYPES_MESSAGE[message['type']]}** → {message['destinataire']} · {badge}")
-                contenu = st.text_area(
-                    "Message", value=message["contenu"], height=180, label_visibility="collapsed",
-                    key=f"contenu_{message['id']}_{hash(message['contenu'])}"
+            self.afficher_a_relire(message)
+
+
+    def afficher_a_envoyer(self, message):
+        type_message = TYPES_MESSAGE[message["type"]]
+
+        with design.carte(f"envoyer-{message['id']}"):
+            entete_message(message, "validé")
+            design.afficher_html(f'<div class="lettre">{texte_html(message["contenu"])}</div>')
+
+            if not (message["telephone"] or message["email"]):
+                design.bandeau(
+                    f"sans-contact-{message['id']}", "attention", "Pas de téléphone ni d'email",
+                    "pour ce destinataire : copiez le message ou complétez sa fiche."
                 )
+            else:
+                composants.afficher_boutons_contact(message["telephone"], message["email"], message=message["contenu"], sujet=type_message)
+                design.afficher_html(f'<p class="consigne-messages">{CONSIGNE_ENVOI}</p>')
 
-                if contenu != message["contenu"]:
-                    self.ctx.messagerie.modifier_contenu(message["id"], contenu)
+            with actions(f"envoyer-{message['id']}"):
+                if st.button("Marquer comme envoyé", icon=":material/check_circle:", type="primary", key=f"envoye_{message['id']}"):
+                    self.marquer_envoye(message)
 
-                principal, reecrire, annuler = st.columns([2, 2, 1])
+                if st.button("Modifier", icon=":material/edit:", key=f"modifier_{message['id']}"):
+                    self.changer_statut_message(message, "brouillon")
 
-                if message["statut"] == "brouillon":
-                    if principal.button("Prêt à relire", icon=":material/rate_review:", key=f"relire_{message['id']}"):
-                        self.changer_statut_message(message, "à valider")
-                elif principal.button("Valider", icon=":material/task_alt:", type="primary", key=f"valider_{message['id']}"):
-                    self.changer_statut_message(message, "validé")
-
-                if reecrire.button("Réécrire avec AURORE", icon=":material/refresh:", key=f"reecrire_{message['id']}"):
-                    self.reecrire(message)
-
-                if annuler.button("Annuler", key=f"annuler_{message['id']}"):
+                if st.button("Annuler", type="tertiary", key=f"annuler_{message['id']}"):
                     self.changer_statut_message(message, "annulé")
 
 
-    def afficher_valides(self):
-        design.titre_section(":material/outbox: Validés, à envoyer")
-        messages = self.ctx.messagerie.par_statut("validé")
+    def afficher_valides(self, messages):
+        design.titre_section("Validés, à envoyer")
 
         if not messages:
             design.vide("Aucun message validé en attente d'envoi.")
 
         for message in messages:
-            type_message = TYPES_MESSAGE[message["type"]]
-
-            with st.container(border=True):
-                st.markdown(f"**{type_message}** → {message['destinataire']} · :green[validé]")
-                st.markdown(message["contenu"])
-
-                if not (message["telephone"] or message["email"]):
-                    st.caption("Pas de téléphone ni d'email pour ce destinataire : copiez le message ou complétez sa fiche.")
-
-                composants.afficher_boutons_contact(message["telephone"], message["email"], message=message["contenu"], sujet=type_message)
-                st.caption("Ces boutons ouvrent WhatsApp ou votre messagerie avec le texte prêt : c'est vous qui envoyez.")
-                envoye, modifier, annuler = st.columns([2, 2, 1])
-
-                if envoye.button("Marquer comme envoyé", icon=":material/check_circle:", key=f"envoye_{message['id']}"):
-                    self.marquer_envoye(message)
-
-                if modifier.button("Modifier", icon=":material/edit:", key=f"modifier_{message['id']}"):
-                    self.changer_statut_message(message, "brouillon")
-
-                if annuler.button("Annuler", key=f"annuler_{message['id']}"):
-                    self.changer_statut_message(message, "annulé")
+            self.afficher_a_envoyer(message)
 
 
     def afficher_message_libre(self):
@@ -167,19 +213,30 @@ class VueMessages(Vue):
 
             if messages:
                 with st.expander(f"{titre} ({len(messages)})", icon=f":material/{icone}:"):
-                    for message in reversed(messages):
-                        st.markdown(f"**{TYPES_MESSAGE[message['type']]}** → {message['destinataire']} · {date_lisible(message['date'])}")
-                        st.caption(message["contenu"])
+                    design.afficher_html("".join(
+                        f'<div class="archive-message"><p class="titre">{escape(TYPES_MESSAGE[message["type"]])} → {escape(message["destinataire"])}</p>'
+                        f'<p class="meta">{escape(date_lisible(message["date"]))}</p><p class="contenu">{texte_html(message["contenu"])}</p></div>'
+                        for message in reversed(messages)
+                    ))
 
 
     def afficher_messages(self, suggestions):
-        st.toggle(
-            "Indiquer aux prestataires l'enveloppe prévue pour leur poste",
-            key="donner_enveloppe",
-            help="Désactivé : aucun montant n'est donné, le prestataire propose son prix."
-        )
-        self.afficher_suggestions(suggestions)
-        self.afficher_a_valider()
-        self.afficher_valides()
+        a_valider = self.ctx.messagerie.par_statut(*MODIFIABLES)
+        valides = self.ctx.messagerie.par_statut("validé")
+
+        with st.container(key="messages-outils"):
+            st.toggle(
+                "Indiquer aux prestataires l'enveloppe prévue pour leur poste",
+                key="donner_enveloppe",
+                help="Désactivé : aucun montant n'est donné, le prestataire propose son prix."
+            )
+
+        if suggestions or a_valider or valides:
+            self.afficher_suggestions(suggestions)
+            self.afficher_a_valider(a_valider)
+            self.afficher_valides(valides)
+        else:
+            design.vide("Les messages à préparer et à valider arriveront ici, comme du courrier.", "Aucun message en attente")
+
         self.afficher_message_libre()
         self.afficher_historique_messages()

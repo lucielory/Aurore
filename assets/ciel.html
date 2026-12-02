@@ -1,0 +1,17 @@
+<button class="bascule" type="button" hidden>
+    <span class="astre" aria-hidden="true">
+        <svg viewBox="0 0 30 30">
+            <defs>
+                <linearGradient id="dorure-soleil" x1="0" y1="0" x2="1" y2=".6">
+                    <stop offset="0" stop-color="var(--dorure-1)"/>
+                    <stop offset=".5" stop-color="var(--dorure-3)"/>
+                    <stop offset="1" stop-color="var(--dorure-2)"/>
+                </linearGradient>
+            </defs>
+            <circle class="soleil" cx="15" cy="17" r="6" fill="url(#dorure-soleil)"/>
+            <path class="lune" d="M19 12.5a6.5 6.5 0 1 1-6.9-4.2 5 5 0 0 0 6.9 4.2Z" fill="var(--dorure-3)"/>
+            <path d="M2 22h26" stroke="var(--encre-3)" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+    </span>
+    <span class="libelle"></span><span class="action"></span>
+</button>

@@ -1,4 +1,5 @@
 from datetime import date
+from html import escape
 
 import streamlit as st
 
@@ -17,6 +18,19 @@ from ui.contexte import Vue
 from ui.index_documents import nettoyer_index
 
 
+def sous_titre(texte, aide=""):
+    aide_html = f'<span class="aide">{escape(aide)}</span>' if aide else ""
+    design.afficher_html(f'<p class="fiche-sous-titre" role="heading" aria-level="3">{escape(texte)}{aide_html}</p>')
+
+
+def en_colonnes(elements, nombre):
+    for index, element in enumerate(elements):
+        if index % nombre == 0:
+            colonnes = st.columns(nombre, vertical_alignment="bottom")
+
+        yield element, colonnes[index % nombre]
+
+
 class VueFiche(Vue):
     def afficher_type_evenement(self):
         donnees = self.ctx.fiche_evenement.donnees
@@ -32,7 +46,7 @@ class VueFiche(Vue):
 
         masques = champs_masques(donnees, choix)
 
-        with st.container(border=True):
+        with st.container(key="fiche-changement-type"):
             st.warning(
                 f"Passer ce dossier de « {TYPES_EVENEMENT[actuel]['libelle']} » à « {TYPES_EVENEMENT[choix]['libelle']} » ?",
                 icon=":material/swap_horiz:"
@@ -44,15 +58,14 @@ class VueFiche(Vue):
                     f"{TYPES_EVENEMENT[actuel]['libelle']}. {', '.join(masques)}."
                 )
 
-            confirmer, annuler = st.columns(2)
+            with st.container(horizontal=True):
+                if st.button("Confirmer le changement", icon=":material/check:", type="primary"):
+                    self.ctx.fiche_evenement.changer_type(choix)
+                    st.rerun()
 
-            if confirmer.button("Confirmer le changement", icon=":material/check:", type="primary"):
-                self.ctx.fiche_evenement.changer_type(choix)
-                st.rerun()
-
-            if annuler.button("Annuler", icon=":material/close:"):
-                st.session_state.version_type = version + 1
-                st.rerun()
+                if st.button("Annuler", icon=":material/close:", type="tertiary"):
+                    st.session_state.version_type = version + 1
+                    st.rerun()
 
 
     @staticmethod
@@ -73,53 +86,41 @@ class VueFiche(Vue):
             choix = conteneur.selectbox(libelle, list(OUI_NON), index=list(OUI_NON.values()).index(valeur if isinstance(valeur, bool) else None), help=aide)
             return OUI_NON[choix]
 
-        return texte_vers_liste(conteneur.text_area(libelle, value=", ".join(valeur), height=68, help=aide))
-
-
-    @staticmethod
-    def sur_deux_colonnes(elements):
-        for index, element in enumerate(elements):
-            if index % 2 == 0:
-                colonnes = st.columns(2, vertical_alignment="bottom")
-
-            yield element, colonnes[index % 2]
+        return texte_vers_liste(conteneur.text_area(libelle, value=", ".join(valeur), height=96, help=aide))
 
 
     def afficher_fiche_form(self):
         donnees = self.ctx.fiche_evenement.donnees
-        champs = type_du_dossier(donnees)["champs"]
-        simples = [cle for cle in champs if CHAMPS_SPECIFIQUES[cle][1] != "liste"]
-        listes_du_type = [cle for cle in champs if CHAMPS_SPECIFIQUES[cle][1] == "liste"]
+        type_evenement = type_du_dossier(donnees)
+        simples = [cle for cle in type_evenement["champs"] if CHAMPS_SPECIFIQUES[cle][1] != "liste"]
+        listes_du_type = [cle for cle in type_evenement["champs"] if CHAMPS_SPECIFIQUES[cle][1] == "liste"]
 
-        with st.form("form_fiche"):
-            gauche, droite = st.columns(2)
-            noms = gauche.text_input(type_du_dossier(donnees)["personnes"], value=donnees["noms"] or "")
-            lieu = droite.text_input("Lieu", value=donnees["lieu"] or "")
-            gauche, droite = st.columns(2)
-            telephone = gauche.text_input("Téléphone du client", value=donnees["telephone"] or "")
+        with st.form("form_fiche", border=False):
+            sous_titre("Contact")
+            gauche, milieu, droite = st.columns(3)
+            noms = gauche.text_input(type_evenement["personnes"], value=donnees["noms"] or "")
+            telephone = milieu.text_input("Téléphone du client", value=donnees["telephone"] or "")
             email = droite.text_input("Email du client", value=donnees["email"] or "")
-            gauche, droite = st.columns(2)
+
+            sous_titre("L'événement")
+            gauche, milieu, droite = st.columns(3)
             date_evenement = gauche.date_input("Date de l'événement", value=lire_date(donnees["date"]), format=FORMAT_DATE)
+            lieu = milieu.text_input("Lieu", value=donnees["lieu"] or "")
             theme = droite.text_input("Thème", value=donnees["theme"] or "")
-            gauche, droite = st.columns(2)
+            gauche, milieu, _ = st.columns(3)
             budget = gauche.number_input("Budget (€)", min_value=0, step=500, value=int(donnees["budget"]) if donnees["budget"] else None)
-            invites = droite.number_input("Nombre d'invités", min_value=0, step=5, value=int(donnees["nombre_invites"]) if donnees["nombre_invites"] else None)
-            specifiques = {
-                cle: self.champ_specifique(colonne, cle, donnees[cle])
-                for cle, colonne in self.sur_deux_colonnes(simples)
-            }
+            invites = milieu.number_input("Nombre d'invités", min_value=0, step=5, value=int(donnees["nombre_invites"]) if donnees["nombre_invites"] else None)
 
-            st.caption("Pour les listes, séparez les éléments par des virgules.")
-            listes = {
-                cle: colonne.text_area(CHAMPS_LISTES[cle], value=", ".join(donnees[cle]), height=68)
-                for cle, colonne in self.sur_deux_colonnes(list(CHAMPS_LISTES))
-            }
-            specifiques |= {
-                cle: self.champ_specifique(colonne, cle, donnees[cle])
-                for cle, colonne in self.sur_deux_colonnes(listes_du_type)
-            }
+            sous_titre(f"Détails : {type_evenement['libelle'].lower()}")
+            specifiques = {cle: self.champ_specifique(colonne, cle, donnees[cle]) for cle, colonne in en_colonnes(simples, 3)}
 
-            if st.form_submit_button("Enregistrer la fiche", type="primary"):
+            sous_titre("Goûts et contraintes", "Pour les listes, séparez les éléments par des virgules.")
+            elements = [*CHAMPS_LISTES, *listes_du_type]
+            colonnes = dict(en_colonnes(elements, 2))
+            listes = {cle: colonnes[cle].text_area(CHAMPS_LISTES[cle], value=", ".join(donnees[cle]), height=96) for cle in CHAMPS_LISTES}
+            specifiques |= {cle: self.champ_specifique(colonnes[cle], cle, donnees[cle]) for cle in listes_du_type}
+
+            if st.form_submit_button("Enregistrer la fiche", icon=":material/check:", type="primary"):
                 nouvelle_fiche = {
                     **specifiques,
                     "noms": noms or None,
@@ -141,9 +142,9 @@ class VueFiche(Vue):
 
     def afficher_honoraires(self):
         donnees = self.ctx.fiche_evenement.donnees
-        design.titre_section(":material/euro: Mes honoraires")
+        design.titre_section("Mes honoraires")
 
-        with st.form(f"form_honoraires_{self.ctx.dossier_id}"):
+        with design.carte("fiche-honoraires"), st.form(f"form_honoraires_{self.ctx.dossier_id}"):
             gauche, droite = st.columns(2)
             montant = gauche.number_input(
                 "Honoraires convenus (€)", min_value=0, step=100, value=entier(donnees["honoraires"]) or None,
@@ -159,15 +160,21 @@ class VueFiche(Vue):
                 st.rerun()
 
 
+    @staticmethod
+    def tete_echange_html(echange):
+        jour = date.fromisoformat(echange["date"]).strftime("%d/%m/%Y")
+        return f'<p class="echange-tete"><b>{escape(echange["source"])}</b><time class="chiffre">{jour}</time></p>'
+
+
     def afficher_historique(self):
         design.titre_section(":material/history: Historique des échanges")
 
         if self.ctx.agent.lire_historique() and st.button("Ajouter un résumé de la discussion avec AURORE", icon=":material/summarize:"):
-                with st.spinner("AURORE résume la discussion…"):
-                    resume = self.ctx.agent.resumer_conversation()
+            with st.spinner("AURORE résume la discussion…"):
+                resume = self.ctx.agent.resumer_conversation()
 
-                self.ctx.fiche_evenement.ajouter_echange("Discussion avec AURORE", resume)
-                st.rerun()
+            self.ctx.fiche_evenement.ajouter_echange("Discussion avec AURORE", resume)
+            st.rerun()
 
         with st.expander("Noter un échange (rendez-vous, appel, message…)", icon=":material/add:"):
             with st.form("form_echange", clear_on_submit=True):
@@ -181,12 +188,12 @@ class VueFiche(Vue):
         historique = self.ctx.fiche_evenement.donnees["historique"]
 
         if not historique:
-            design.vide("Aucun échange enregistré pour l'instant.")
+            with design.carte("fiche-historique-vide"):
+                design.vide("Notez un rendez-vous, un appel ou un message : il s'affichera ici, du plus récent au plus ancien.", "Aucun échange pour l'instant")
 
-        for echange in reversed(historique):
-            with st.container(border=True):
-                date_lisible = date.fromisoformat(echange["date"]).strftime("%d/%m/%Y")
-                st.markdown(f"**{echange['source']}** · {date_lisible}")
+        for index, echange in reversed(list(enumerate(historique))):
+            with design.carte(f"echange-{index}"):
+                design.afficher_html(self.tete_echange_html(echange))
                 st.markdown(echange["resume"])
 
 
@@ -219,16 +226,25 @@ class VueFiche(Vue):
             )
 
 
+    @staticmethod
+    def ligne_consentement_html(element):
+        etat = "attention" if element["perimetre"] == PERIMETRES_IMAGE[0] else "ok"
+        return (
+            f'<p class="consentement-ligne"><b>{escape(element["personne"])}</b>{design.tag_html(element["perimetre"], etat)}'
+            f'<span class="date">recueilli le {escape(date_lisible(element["date"]))}</span></p>'
+        )
+
+
     def afficher_consentements_image(self):
         consentements = self.ctx.fiche_evenement.donnees["droit_image"]
 
         for index, element in enumerate(consentements):
-            texte, retirer = st.columns([5, 1], vertical_alignment="center")
-            texte.markdown(f"**{element['personne']}** · {element['perimetre']} · :gray[recueilli le {date_lisible(element['date'])}]")
+            with st.container(key=f"consentement-image-{index}", horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+                design.afficher_html(self.ligne_consentement_html(element))
 
-            if self.ctx.profil == ORGANISATEUR and retirer.button("Retirer", key=f"retirer_image_{index}", type="tertiary"):
-                self.ctx.fiche_evenement.definir_consentement("droit_image", consentements[:index] + consentements[index + 1:])
-                st.rerun()
+                if self.ctx.profil == ORGANISATEUR and st.button("Retirer", key=f"retirer_image_{index}", type="tertiary"):
+                    self.ctx.fiche_evenement.definir_consentement("droit_image", consentements[:index] + consentements[index + 1:])
+                    st.rerun()
 
         if not consentements:
             design.vide("Aucun consentement de droit à l'image enregistré : seules les photos de décor sont publiables.")
@@ -267,38 +283,52 @@ class VueFiche(Vue):
         self.ctx.agenda.charger()
 
 
-    def afficher_donnees_client(self):
-        with st.expander("Données personnelles du client (RGPD)", icon=":material/shield_person:"):
-            st.download_button(
-                "Exporter toutes les données de ce client (JSON)", icon=":material/download:",
-                data=exporter(self.ctx.dossier_id), file_name=f"aurore-dossier-{self.ctx.dossier_id}.json", mime="application/json"
-            )
-            st.divider()
-            st.markdown("**Supprimer ce dossier**")
+    def afficher_suppression(self):
+        with st.container(key="fiche-suppression"):
+            sous_titre("Supprimer ce dossier")
             st.caption(
                 "Supprime définitivement la fiche, l'historique, le budget, les devis, les invités, les messages, "
                 "les documents, les photos et les rendez-vous de ce client. Cette action est irréversible : exportez d'abord si besoin."
             )
             confirme = st.checkbox(f"Je confirme la suppression définitive du dossier « {libelle_dossier(self.ctx.fiche_evenement.donnees)} »")
             st.button(
-                "Supprimer définitivement", icon=":material/delete_forever:", type="primary",
+                "Supprimer définitivement", icon=":material/delete_forever:",
                 disabled=not confirme, on_click=self.retirer_dossier
             )
 
 
+    def afficher_donnees_client(self):
+        with st.expander("Données personnelles du client (RGPD)", icon=":material/shield_person:"):
+            st.download_button(
+                "Exporter toutes les données de ce client (JSON)", icon=":material/download:",
+                data=exporter(self.ctx.dossier_id), file_name=f"aurore-dossier-{self.ctx.dossier_id}.json", mime="application/json"
+            )
+            self.afficher_suppression()
+
+
     def afficher_fiche_client(self):
-        self.afficher_type_evenement()
-        self.afficher_fiche_form()
+        design.titre_section("Fiche")
+
+        with design.carte("fiche"):
+            self.afficher_type_evenement()
+            self.afficher_fiche_form()
 
         if self.ctx.profil == ORGANISATEUR:
             self.afficher_honoraires()
 
         design.titre_section(":material/verified_user: Consentements")
-        st.markdown("**Données de santé**")
-        self.afficher_consentement_sante()
-        st.markdown("**Droit à l'image**")
-        self.afficher_consentements_image()
+
+        with design.carte("fiche-sante"):
+            sous_titre("Données de santé")
+            self.afficher_consentement_sante()
+
+        with design.carte("fiche-image"):
+            sous_titre("Droit à l'image")
+            self.afficher_consentements_image()
 
         self.afficher_historique()
-        VueConnexion(self.ctx).afficher_acces_prives()
-        self.afficher_donnees_client()
+        design.titre_section("Partage et données")
+
+        with st.container(key="fiche-acces"):
+            VueConnexion(self.ctx).afficher_acces_prives()
+            self.afficher_donnees_client()

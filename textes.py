@@ -164,10 +164,10 @@ ONGLETS = {
 LIBELLES_SECTIONS = {
     "discussion": ":material/chat: Discussion avec AURORE",
     "a_envoyer": ":material/outbox: À préparer et à envoyer",
-    "agenda": ":material/event: Rendez-vous",
+    "agenda": ":material/event: Agenda",
     "deroule": ":material/schedule: Déroulé du jour J",
     "plan_salle": ":material/table_restaurant: Plan de salle",
-    "salle_3d": ":material/view_in_ar: Salle en 3D",
+    "salle_3d": ":material/view_in_ar: Salle 3D",
     "prestataires": ":material/handshake: Carnet",
     "documents": ":material/description: Documents",
     "budget": ":material/payments: Budget",
@@ -202,7 +202,7 @@ RACCOURCIS_PRESTATAIRE = [
 
 TEXTES_INDICATIFS = {
     ORGANISATEUR: "Que puis-je faire pour vous ? (ex : ajoute une dégustation jeudi à 14h)",
-    CLIENTS: "Parle-moi de ton événement ! (ex : où en est notre budget ?)",
+    CLIENTS: "Parlez-moi de votre événement ! (ex : où en est notre budget ?)",
     PRESTATAIRE: "Que puis-je faire pour vous ? (ex : combien de couverts végétariens ?)"
 }
 

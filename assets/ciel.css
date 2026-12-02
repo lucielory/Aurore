@@ -1,0 +1,84 @@
+.bascule {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    height: 44px;
+    padding: 0 16px 0 7px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: var(--ombre-1);
+    color: var(--encre);
+    font: 500 14px/1 var(--police-texte);
+    cursor: pointer;
+    transition: transform 0.12s var(--sortie);
+}
+
+.bascule[hidden] { display: none; }
+
+.bascule:hover { box-shadow: var(--ombre-2); }
+
+.bascule:active { transform: scale(0.97); }
+
+.bascule:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.astre {
+    position: relative;
+    width: 30px;
+    height: 30px;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--puits);
+}
+
+.astre svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.soleil,
+.lune {
+    transform-origin: 50% 100%;
+    transition: transform 0.5s var(--sortie), opacity 0.3s;
+}
+
+.bascule[data-theme="dark"] .soleil,
+.bascule[data-theme="light"] .lune {
+    transform: translateY(26px);
+    opacity: 0;
+}
+
+.action {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bascule,
+    .soleil,
+    .lune { transition: none; }
+}
+
+@media (max-width: 767px) {
+    .bascule {
+        width: 44px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    .libelle {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+}

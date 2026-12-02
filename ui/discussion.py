@@ -34,7 +34,7 @@ class VueDiscussion(Vue):
         texte = saisie.text
 
         if saisie.audio:
-            with st.spinner("AURORE écoute ton message…"):
+            with st.spinner("AURORE écoute votre message…"):
                 transcription = self.ctx.agent.transcrire(saisie.audio.getvalue())
 
             texte = " ".join(filter(None, [texte, transcription]))
@@ -59,7 +59,7 @@ class VueDiscussion(Vue):
     def envoyer_message(self, profil, demande, image):
         st.session_state.pop("message_echoue", None)
 
-        with st.spinner("AURORE regarde ta photo…" if image else "AURORE réfléchit…"):
+        with st.spinner("AURORE regarde votre photo…" if image else "AURORE réfléchit…"):
             self.ctx.agent.demander(demande, profil, self.ctx.outils, image)
 
         st.session_state.version_invites += 1
@@ -85,20 +85,17 @@ class VueDiscussion(Vue):
         if not echec or echec["conversation"] != self.ctx.cle_conversation(profil):
             return
 
-        st.error(echec["erreur"], icon=":material/cloud_off:")
+        demande = echec["demande"] or ("photo jointe" if echec["image"] else "")
+        perdu = f" Votre message n'a pas été perdu : « {demande} »." if demande else ""
 
-        if not (echec["demande"] or echec["image"]):
-            return
+        with design.bandeau("message-echoue", "danger", "Message non envoyé :", echec["erreur"] + perdu, "cloud_off"):
+            if perdu and st.button("Réessayer", icon=":material/refresh:", key="reessayer_message"):
+                try:
+                    self.envoyer_message(profil, echec["demande"], echec["image"])
+                except APIError as erreur:
+                    st.session_state.message_echoue = {**echec, "erreur": message_erreur(erreur)}
 
-        st.markdown(f"Votre message n'a pas été perdu : *{echec['demande'] or 'photo jointe'}*")
-
-        if st.button("Réessayer", icon=":material/refresh:", key="reessayer_message"):
-            try:
-                self.envoyer_message(profil, echec["demande"], echec["image"])
-            except APIError as erreur:
-                st.session_state.message_echoue = {**echec, "erreur": message_erreur(erreur)}
-
-            st.rerun()
+                st.rerun()
 
 
     def afficher_accueil(self, profil):
@@ -123,10 +120,11 @@ class VueDiscussion(Vue):
         historique = self.ctx.agent.lire_historique()
 
         if historique:
-            st.button(
-                "Nouvelle conversation", icon=":material/add_comment:", key="nouvelle_conversation",
-                on_click=self.ctx.nouvelle_conversation, args=(profil,)
-            )
+            with st.container(key="discussion-actions", horizontal=True, horizontal_alignment="right"):
+                st.button(
+                    "Nouvelle conversation", icon=":material/add_comment:", key="nouvelle_conversation",
+                    on_click=self.ctx.nouvelle_conversation, args=(profil,)
+                )
 
         if profil != ORGANISATEUR:
             if not historique:
@@ -134,6 +132,6 @@ class VueDiscussion(Vue):
 
             composants.afficher_boutons_messages("raccourcis", RACCOURCIS_PRESTATAIRE if self.ctx.prestataire else RACCOURCIS_CLIENTS)
         elif not historique:
-            design.vide("Aucune discussion pour l'instant. Écrivez à AURORE en bas de page.")
+            design.vide("Écrivez à AURORE en bas de page : elle répond ici et garde le fil de vos échanges.", "Aucune discussion pour l'instant")
 
         self.afficher_conversation(historique)

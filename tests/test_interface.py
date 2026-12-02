@@ -1,4 +1,6 @@
 import io
+from datetime import date
+from html import escape
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -9,7 +11,8 @@ from PIL import Image
 from streamlit.testing.v1 import AppTest
 
 from config.profils import CLIENTS, ORGANISATEUR, PRESTATAIRE
-from donnees.dossiers import NOM_SELECTION, chemin, emplacement, emplacement_acces, emplacement_annuaire, lister
+from donnees.dossiers import NOM_FICHE, NOM_SELECTION, chemin, emplacement, emplacement_acces, emplacement_annuaire, lister
+from donnees.fiche_evenement import FicheEvenement
 from donnees.stockage import charger_donnees
 from llm.agent import AgentConversation
 from metier.acces import LiensAcces
@@ -369,6 +372,21 @@ def test_le_budget_s_affiche_avec_deux_factures_du_meme_nom():
     assert not page.exception
     assert any("Acompte en double" in texte.value for texte in page.markdown)
 
+
+def test_le_jour_j_le_deroule_se_suit_en_direct():
+    page, dossier_id = ecran_du_mariage(onglet="planning", section="deroule")
+    remplir(dossier_id)
+    FicheEvenement(emplacement(dossier_id, NOM_FICHE)).mettre_a_jour({"date": str(date.today())})
+    JourJ(emplacement(dossier_id, "jour_j_data")).definir_deroule([
+        {"heure": "06:00", "moment": "Installation"}, {"heure": "23:59", "moment": "Fin de soirée", "lieu": "Jardin"}
+    ])
+    page.run()
+    contenu = " ".join(texte.value for texte in page.markdown)
+
+    assert not page.exception
+    assert "En direct" in contenu and "Installation" in contenu and "Fin de soirée" in contenu
+
+
 def test_rechercher_un_dossier_l_ouvre():
     page = nouvelle_page(onglet="accueil").run()
     dossier = next(dossier for dossier in lister() if dossier["noms"] == "Tom")
@@ -423,7 +441,7 @@ def test_le_nom_de_l_organisateur_est_affiche(monkeypatch):
     monkeypatch.setenv("NOM_ORGANISATEUR", "<b>Alix</b> Martin")
     page = nouvelle_page(onglet="accueil").run()
 
-    assert any("&lt;b&gt;Alix&lt;/b&gt; !" in texte.value for texte in page.markdown)
+    assert any("&lt;b&gt;Alix&lt;/b&gt;</span></h1>" in texte.value for texte in page.markdown)
 
 
 def test_se_deconnecter():
@@ -480,7 +498,7 @@ def test_le_carnet_commun_montre_tous_les_prestataires_et_leurs_clients():
     textes = " ".join(texte.value for texte in page.markdown)
 
     assert not page.exception
-    assert prestataire["nom"] in textes
+    assert escape(prestataire["nom"]) in textes
     assert any(bouton.key == f"carnet_{prestataire['id']}_{dossier_id}" for bouton in page.button)
 
     page.button(key=f"carnet_{prestataire['id']}_{dossier_id}").click().run()
@@ -508,7 +526,7 @@ def test_moodboard_cree_avec_ses_images(monkeypatch):
 
     assert not page.exception
     assert len(page.get("image")) == 6
-    assert any("Ana · CC BY 2.0" in texte.value for texte in page.caption)
+    assert any("Ana · CC BY 2.0" in texte.value for texte in page.markdown)
 
     images = charger_donnees(emplacement(dossier_id, "inspiration_data"), {})["moodboard"]["images"]
     assert sorted(images) == ["Décoration", "Fleurs"]

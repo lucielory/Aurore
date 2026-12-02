@@ -7,6 +7,7 @@ from textes import (
     message_erreur,
 )
 from ui import design
+from ui.barre import afficher_ciel
 from ui.connexion import identifier
 from ui.contexte import Contexte
 from ui.interface import InterfaceUtilisateur
@@ -16,6 +17,9 @@ if __name__ == "__main__":
     st.set_page_config(page_title="AURORE", page_icon=":material/wb_twilight:", layout="wide")
     design.charger_theme()
     acces = identifier()
+
+    if not acces:
+        afficher_ciel(bascule=False)
 
     try:
         if acces:

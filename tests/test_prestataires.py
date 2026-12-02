@@ -154,5 +154,5 @@ def test_reservations_en_double_le_meme_jour():
     ]
 
     assert reservations_en_double(reservations) == [
-        {"prestataire": "DJ Groove", "date": "2026-12-20", "dossiers": ["Léa & Liam", "Tom"]}
+        {"prestataire": "DJ Groove", "date": "2026-12-20", "dossiers": ["Léa & Liam", "Tom"], "dossier_ids": ["a", "b"]}
     ]

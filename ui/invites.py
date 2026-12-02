@@ -1,4 +1,5 @@
 import uuid
+from html import escape
 
 import pandas as pd
 import streamlit as st
@@ -17,9 +18,45 @@ from metier.messages import destinataire_prestataire, suggestion
 from metier.rgpd import peut_recevoir_sante, recap_sans_sante, recoit_donnees_sante
 from textes import pluriel
 from ui import composants, design
-from ui.commun import COLONNES_INVITES, CONFIG_COLONNES_INVITES, ICONES_INVITE
+from ui.commun import COLONNES_INVITES, CONFIG_COLONNES_INVITES
 from ui.contexte import Vue
 from ui.messages import VueMessages
+
+
+def barre_reponses_html(compteurs):
+    total = sum(compteurs.values())
+    confirmes, en_attente, a_inviter, declines = (compteurs[statut] for statut in ["Confirmé", "Invité", "À inviter", "Décliné"])
+    resume = (
+        f"Sur {pluriel(total, 'invité')} : {pluriel(confirmes, 'confirmé')}, {en_attente} en attente de réponse, "
+        f"{a_inviter} à inviter, {pluriel(declines, 'décliné')}"
+    )
+    legende = [pluriel(confirmes, "confirmé"), f"{en_attente} en attente de réponse", f"{a_inviter} à inviter"]
+
+    return (
+        f'<div class="barre-reponses" role="img" aria-label="{escape(resume)}" '
+        f'style="--confirmes:{100 * confirmes / total:.1f}%;--en-attente:{100 * en_attente / total:.1f}%">'
+        '<span class="confirmes"></span><span class="en-attente"></span></div>'
+        f'<p class="legendes">{"".join(f"<span>{escape(texte)}</span>" for texte in legende)}</p>'
+    )
+
+
+def cellule_html(balise, contenu, nombre):
+    classe = ' class="nombre chiffre"' if nombre else ""
+    return f"<{balise}{classe}>{contenu}</{balise}>"
+
+
+def tableau_html(legende, entetes, lignes, nombres=False):
+    derniere = len(entetes) - 1
+    tete = "".join(cellule_html("th", escape(entete), nombres and rang == derniere) for rang, entete in enumerate(entetes))
+    corps = "".join(
+        "<tr>" + "".join(cellule_html("td", cellule, nombres and rang == derniere) for rang, cellule in enumerate(ligne)) + "</tr>"
+        for ligne in lignes
+    )
+
+    return (
+        f'<table class="tableau tableau-invites ciel-masque"><caption>{escape(legende)}</caption>'
+        f"<thead><tr>{tete}</tr></thead><tbody>{corps}</tbody></table>"
+    )
 
 
 class VueInvites(Vue):
@@ -29,20 +66,26 @@ class VueInvites(Vue):
 
 
     def afficher_compteurs_invites(self):
-        compteurs = self.ctx.liste_invites.compter_par_statut()
-        design.indicateurs(
-            {f"{ICONES_INVITE[statut]} {statut}": compteurs[statut] for statut in STATUTS_INVITE}
-            | {":material/groups: Personnes attendues": self.ctx.liste_invites.personnes(["Invité", "Confirmé"])}
-        )
+        liste = self.ctx.liste_invites
+        compteurs = liste.compter_par_statut()
+        prevus = self.ctx.fiche_evenement.donnees.get("nombre_invites")
+        detail = " · ".join(filter(None, [
+            f"dont {pluriel(liste.personnes(['Confirmé']), 'confirmée')}",
+            pluriel(prevus, "invité prévu", "invités prévus") if prevus else ""
+        ]))
+        design.afficher_html(design.bloc_chiffres_html(
+            "Personnes attendues", liste.personnes(["Invité", "Confirmé"]), {statut: compteurs[statut] for statut in STATUTS_INVITE},
+            detail, barre_reponses_html(compteurs), "chiffres-invites", "Réponses des invités"
+        ))
 
 
     def afficher_import_contacts(self):
-        with st.expander("Importer des contacts (.vcf ou .csv)", icon=":material/contacts:"):
+        with st.expander("Importer des contacts (.vcf ou .csv)"):
             st.caption(
                 "Depuis votre téléphone ou Google Contacts : Exporter → fichier .vcf ou .csv. "
                 "Rien n'est importé sans votre confirmation : seuls le nom, le téléphone, l'email et l'adresse postale sont repris."
             )
-            fichier = st.file_uploader("Fichier de contacts", type=["vcf", "csv"])
+            fichier = st.file_uploader("Fichier de contacts (VCF ou CSV)", type=["vcf", "csv"])
 
             if not fichier:
                 return
@@ -70,33 +113,58 @@ class VueInvites(Vue):
 
 
     def afficher_table_invites(self):
-        st.caption("Modifie directement le tableau. Ajoute une ligne tout en bas, supprime en cochant à gauche.")
-        composants.editer_tableau(
-            "invites", self.ctx.liste_invites.invites, COLONNES_INVITES, CONFIG_COLONNES_INVITES,
-            nettoyer, self.ctx.liste_invites.remplacer
-        )
+        st.caption("Modifiez directement le tableau. Ajoutez une ligne tout en bas, supprimez en cochant à gauche.")
+
+        with st.container(key="invites-tableau"):
+            composants.editer_tableau(
+                "invites", self.ctx.liste_invites.invites, COLONNES_INVITES, CONFIG_COLONNES_INVITES,
+                nettoyer, self.ctx.liste_invites.remplacer
+            )
+
+
+    def afficher_liste(self):
+        if self.ctx.liste_invites.invites:
+            self.afficher_compteurs_invites()
+        else:
+            design.vide("Importez vos contacts ou ajoutez une ligne dans le tableau ci-dessous.", "Aucun invité pour l'instant")
+
+        design.titre_section("La liste")
+
+        with design.carte("liste-invites"):
+            self.afficher_import_contacts()
+            self.afficher_table_invites()
 
 
     def afficher_redaction_faire_part(self):
-        if st.button("Rédiger le faire-part avec AURORE", icon=":material/auto_awesome:"):
-            with st.spinner("AURORE écrit votre faire-part…"):
-                self.ctx.liste_invites.definir_faire_part(
-                    self.ctx.agent.rediger_faire_part(self.ctx.fiche_evenement.infos_sans_historique())
-                )
+        design.titre_section("Le faire-part")
 
-        valide = self.ctx.liste_invites.faire_part_valide
-        faire_part = st.text_area("Texte du faire-part", value=self.ctx.liste_invites.faire_part, height=200, disabled=valide)
+        with design.carte("faire-part"):
+            if st.button("Rédiger le faire-part avec AURORE", icon=":material/auto_awesome:"):
+                with st.spinner("AURORE écrit votre faire-part…"):
+                    self.ctx.liste_invites.definir_faire_part(
+                        self.ctx.agent.rediger_faire_part(self.ctx.fiche_evenement.infos_sans_historique())
+                    )
 
-        if faire_part != self.ctx.liste_invites.faire_part:
-            self.ctx.liste_invites.definir_faire_part(faire_part)
+            valide = self.ctx.liste_invites.faire_part_valide
+            faire_part = st.text_area("Texte du faire-part", value=self.ctx.liste_invites.faire_part, height=200, disabled=valide)
 
-        if faire_part and valide:
-            st.markdown(":green[:material/task_alt: Texte validé, prêt à être envoyé]")
-            st.button("Modifier le texte", icon=":material/edit:", on_click=self.ctx.liste_invites.valider_faire_part, args=(False,))
-        elif faire_part:
-            st.button("Valider le texte", icon=":material/task_alt:", type="primary", on_click=self.ctx.liste_invites.valider_faire_part)
+            if faire_part != self.ctx.liste_invites.faire_part:
+                self.ctx.liste_invites.definir_faire_part(faire_part)
 
-        if faire_part:
+            if faire_part and valide:
+                design.afficher_html(design.tag_html("Texte validé, prêt à être envoyé", "ok", "task_alt"))
+
+            if faire_part:
+                self.afficher_actions_faire_part(faire_part, valide)
+
+
+    def afficher_actions_faire_part(self, faire_part, valide):
+        with st.container(key="invites-actions-faire-part", horizontal=True):
+            if valide:
+                st.button("Modifier le texte", icon=":material/edit:", on_click=self.ctx.liste_invites.valider_faire_part, args=(False,))
+            else:
+                st.button("Valider le texte", icon=":material/task_alt:", type="primary", on_click=self.ctx.liste_invites.valider_faire_part)
+
             st.download_button(
                 "Télécharger le faire-part (PDF)", icon=":material/download:",
                 data=generer_faire_part_pdf(faire_part, self.ctx.fiche_evenement.donnees),
@@ -120,7 +188,7 @@ class VueInvites(Vue):
 
 
     def afficher_envoi_faire_parts(self):
-        design.titre_section(":material/send: Envoyer les faire-parts")
+        design.titre_section("Envoyer les faire-parts")
 
         if not self.ctx.liste_invites.faire_part_valide:
             st.info("Rédigez puis validez le texte du faire-part ci-dessus avant de l'envoyer.")
@@ -135,9 +203,17 @@ class VueInvites(Vue):
         self.afficher_envoi_courrier(selection)
 
         for invite in selection:
-            with st.container(border=True):
-                st.markdown(f"**{invite['nom']}** · {invite['groupe']}")
+            self.afficher_envoi(invite)
 
+
+    def afficher_envoi(self, invite):
+        with st.container(key=f"invites-envoi-{invite['id']}"):
+            identite, contacts, marquer = st.columns([2, 3, 2], vertical_alignment="center")
+
+            with identite:
+                design.texte_ligne(invite["nom"], invite["groupe"])
+
+            with contacts:
                 if invite["telephone"] or invite["email"]:
                     composants.afficher_boutons_contact(
                         invite["telephone"], invite["email"],
@@ -147,11 +223,11 @@ class VueInvites(Vue):
                 if par_courrier(invite):
                     st.caption(f":material/markunread_mailbox: Par courrier : {invite['adresse']}")
                 elif not (invite["telephone"] or invite["email"]):
-                    st.caption("Pas de téléphone, d'email ni d'adresse : ajoute-les dans la liste.")
+                    st.caption("Pas de téléphone, d'email ni d'adresse : ajoutez-les dans la liste.")
 
-                if st.button("Marquer comme invité", icon=":material/check_circle:", key=f"invite_{invite['id']}"):
-                    self.ctx.liste_invites.changer_statut(invite["id"], "Invité")
-                    self.apres_modif_invites()
+            if marquer.button("Marquer comme invité", icon=":material/check_circle:", key=f"invite_{invite['id']}", type="tertiary"):
+                self.ctx.liste_invites.changer_statut(invite["id"], "Invité")
+                self.apres_modif_invites()
 
 
     def afficher_recap_traiteur(self):
@@ -165,39 +241,40 @@ class VueInvites(Vue):
             st.caption("Ajoutez le traiteur ou le pâtissier dans l'onglet Prestataires pour lui envoyer ce récapitulatif.")
             return
 
-        traiteur = traiteurs[st.selectbox("Traiteur ou pâtissier", list(traiteurs))]
+        with st.container(key="invites-traiteur"):
+            traiteur = traiteurs[st.selectbox("Traiteur ou pâtissier", list(traiteurs))]
 
-        if not peut_recevoir_sante(self.ctx.fiche_evenement.donnees, traiteur):
-            st.warning(
-                "Le client n'a pas donné son accord pour partager les allergies et les régimes avec ce prestataire : "
-                "le message ne contiendra que le nombre de couverts. Recueillez son accord dans la fiche client.",
-                icon=":material/lock:"
-            )
-            recap = recap_sans_sante(recap)
+            if not peut_recevoir_sante(self.ctx.fiche_evenement.donnees, traiteur):
+                st.warning(
+                    "Le client n'a pas donné son accord pour partager les allergies et les régimes avec ce prestataire : "
+                    "le message ne contiendra que le nombre de couverts. Recueillez son accord dans la fiche client.",
+                    icon=":material/lock:"
+                )
+                recap = recap_sans_sante(recap)
 
-        if st.button("Préparer le message pour ce prestataire", icon=":material/mail:"):
-            cle = f"recap_traiteur_{uuid.uuid4().hex[:8]}"
-            VueMessages(self.ctx).rediger(suggestion(cle, "recap_traiteur", destinataire_prestataire(traiteur), recap))
+            if st.button("Préparer le message pour ce prestataire", icon=":material/mail:"):
+                cle = f"recap_traiteur_{uuid.uuid4().hex[:8]}"
+                VueMessages(self.ctx).rediger(suggestion(cle, "recap_traiteur", destinataire_prestataire(traiteur), recap))
 
 
     def afficher_recap_invites(self):
         recap = self.ctx.liste_invites.recap_traiteur()
-        design.indicateurs({
-            ":material/restaurant: Couverts confirmés": recap["couverts_confirmes"],
-            "⏳ Couverts attendus": recap["couverts_attendus"]
-        })
+        design.afficher_html(design.bloc_chiffres_html(
+            "Couverts confirmés", recap["couverts_confirmes"], {"Couverts attendus": recap["couverts_attendus"]},
+            classe="chiffres-invites", titre="Couverts"
+        ))
 
         if recap["regimes"]:
-            st.markdown("**Régimes particuliers (invités confirmés)**")
-
-            for regime, nombre_invites in recap["regimes"].items():
-                st.markdown(f"- {regime} : {nombre_invites}")
+            design.afficher_html(tableau_html(
+                "Régimes particuliers (invités confirmés)", ["Régime", "Invités"],
+                [(escape(regime), nombre) for regime, nombre in recap["regimes"].items()], nombres=True
+            ))
 
         if recap["allergies"]:
-            st.markdown("**Allergies**")
-
-            for nom, allergies in recap["allergies"].items():
-                st.markdown(f"- :orange[:material/warning:] {nom} : {allergies}")
+            design.afficher_html(tableau_html(
+                "Allergies", ["Invité", "Allergies"],
+                [(escape(nom), design.tag_html(allergies, "attention")) for nom, allergies in recap["allergies"].items()]
+            ))
 
         return recap
 
@@ -208,11 +285,7 @@ class VueInvites(Vue):
         )
 
         with panneau_liste:
-            if self.ctx.liste_invites.invites:
-                self.afficher_compteurs_invites()
-
-            self.afficher_import_contacts()
-            self.afficher_table_invites()
+            self.afficher_liste()
 
         with panneau_faire_part:
             self.afficher_redaction_faire_part()
