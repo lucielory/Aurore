@@ -192,48 +192,6 @@ class VueAccueil(Vue):
                 self.afficher_repere(*repere)
 
 
-    def afficher_paiement(self, index, facture):
-        sens = "À encaisser auprès du client" if facture["sens"] == "client" else "À régler au prestataire"
-        etat = "danger" if facture["jours_restants"] < 0 else "attention"
-        dossier = nom_evenement(self.dossier(facture["dossier_id"]))
-
-        with design.carte_alerte(
-            f"paiement-{index}", etat, sans_couleur(echeance_lisible(facture["jours_restants"])), facture["libelle"],
-            f"{sens} · {dossier}", montant(facture["montant"]), "euro"
-        ):
-            st.button("Voir le budget", key=f"paiement_{index}", on_click=ouvrir_dossier, args=(facture["dossier_id"], "budget", "budget"))
-
-
-    def afficher_double(self, index, double):
-        with design.carte_alerte(
-            f"double-{index}", "attention", "Conflit", f"{double['prestataire']} réservé deux fois le {date_lisible(double['date'])}",
-            ", ".join(double["dossiers"]), symbole="warning"
-        ):
-            st.button("Résoudre", key=f"double_{index}", type="primary", on_click=ouvrir_dossier, args=(double["dossier_id"], "prestataires"))
-
-
-    def afficher_chevauchement(self, index, premier, second):
-        details = f"Se chevauchent : {heure_rdv(premier, True)} {premier['dossier']} / {heure_rdv(second, True)} {second['dossier']}"
-
-        with design.carte_alerte(f"conflit-{index}", "attention", "Conflit", f"{premier['titre']} et {second['titre']}", details, symbole="warning"):
-            st.button("Résoudre", key=f"conflit_{index}", type="primary", on_click=ouvrir_dossier, args=(premier["dossier_id"], "planning", "agenda"))
-
-
-    def afficher_urgences(self, donnees):
-        if not (donnees["paiements"] or donnees["doubles_reservations"] or donnees["conflits"]):
-            return
-
-        with st.container(key="accueil-urgences", horizontal=True):
-            for index, facture in enumerate(sorted(donnees["paiements"], key=lambda facture: facture["jours_restants"])):
-                self.afficher_paiement(index, facture)
-
-            for index, double in enumerate(donnees["doubles_reservations"]):
-                self.afficher_double(index, double)
-
-            for index, (premier, second) in enumerate(donnees["conflits"]):
-                self.afficher_chevauchement(index, premier, second)
-
-
     def echeance_html(self):
         factures = self.ctx.budget.factures_a_payer()
 
@@ -301,8 +259,8 @@ class VueAccueil(Vue):
 
             with texte:
                 self.afficher_entete(donnees, maintenant)
+                # Paiements et conflits : seulement derrière leur repère (liste, puis détail), pas en cartes ici
                 self.afficher_reperes(donnees)
-                self.afficher_urgences(donnees)
 
             with carte:
                 self.afficher_save_the_date(maintenant)
@@ -310,8 +268,8 @@ class VueAccueil(Vue):
 
     @staticmethod
     def frise_html(rdvs, maintenant):
-        soleil = heures_du_soleil(maintenant.date())
-        frise = frise_du_jour(rdvs, maintenant, soleil.lever, soleil.coucher)
+        # Sans lever ni coucher du soleil : la frise ne montre que les rendez-vous et l'heure actuelle
+        frise = frise_du_jour(rdvs, maintenant)
         reperes = "".join(
             f'<span class="trait" style="--x:{repere["x"]}%"></span><span class="libelle bas" style="--x:{repere["x"]}%">{escape(repere["texte"])}</span>'
             for repere in frise["reperes"]
@@ -376,36 +334,6 @@ class VueAccueil(Vue):
 
     def confirmer_rdv(self, rdv):
         self.ctx.agenda.confirmer(rdv["titre"], rdv["date_heure"], rdv["dossier_id"])
-
-
-    def afficher_element(self, element):
-        dossier_id = element["dossier_id"]
-        titre = nom_evenement(self.dossier(dossier_id))
-        messages = messages_a_traiter(element)
-
-        if any(messages):
-            self.afficher_carton(f"faire-{dossier_id}", titre, ", ".join(filter(None, messages)), "Ouvrir les messages",
-                                 ouvrir_dossier, (dossier_id, "messages", "a_envoyer"))
-
-        if element["a_definir"]:
-            self.afficher_carton(f"definir-{dossier_id}", titre, f"À définir : {', '.join(element['a_definir'])}", "Compléter la fiche",
-                                 ouvrir_dossier, (dossier_id, "fiche"))
-
-        for rdv in element["confirmations"]:
-            cle = f"confirmer-{dossier_id}-{rdv['date_heure']}-{rdv['titre']}"
-            self.afficher_carton(cle, rdv["titre"], f"{heure_rdv(rdv, True)} avec {rdv['avec']} · confirmation non reçue", "Marquer confirmé",
-                                 self.confirmer_rdv, (rdv,))
-
-
-    def afficher_a_faire(self, elements):
-        with st.container(key="accueil-a-faire"):
-            design.titre_section("À faire")
-
-            if not elements:
-                design.vide("Rien en attente.")
-
-            for element in elements:
-                self.afficher_element(element)
 
 
     def afficher_evenement(self, element):
@@ -656,6 +584,6 @@ class VueAccueil(Vue):
                 self.afficher_demander()
 
             with droite:
-                self.afficher_a_faire(donnees["a_faire"])
+                # Les dossiers à traiter sont derrière leur repère en haut, comme les paiements et les conflits
                 self.afficher_evenements(donnees["a_surveiller"])
                 self.afficher_demo()

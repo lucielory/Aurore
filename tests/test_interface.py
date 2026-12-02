@@ -471,6 +471,26 @@ def test_chaque_carte_montre_sa_liste_et_le_detail_de_chaque_element(carte):
     assert page.button(key="ouvrir_conflits")
 
 
+@pytest.mark.parametrize("carte", ["dossiers", "paiements", "conflits"])
+def test_dossiers_paiements_et_conflits_sont_seulement_derriere_leur_repere(carte):
+    page = nouvelle_page(onglet="accueil").run()
+    cles = [bouton.key or "" for bouton in page.button]
+
+    # Ni cartes en haut ni section « À faire » : on passe par le repère, puis la liste, puis un élément
+    assert not any(cle.startswith(("paiement_", "double_", "conflit_", "faire_", "definir_", "confirmer_")) for cle in cles)
+    assert not any("À faire" in texte.value for texte in page.markdown)
+
+    page.button(key=f"ouvrir_{carte}").click().run()
+    assert any((bouton.key or "").startswith(f"voir_{carte}_") for bouton in page.button)
+
+
+def test_la_frise_du_jour_n_affiche_plus_le_soleil():
+    page = nouvelle_page(onglet="accueil").run()
+    frise = next(texte.value for texte in page.markdown if "frise-jour" in texte.value)
+
+    assert "lever" not in frise and "coucher" not in frise
+
+
 def test_le_nom_de_l_organisateur_est_affiche(monkeypatch):
     monkeypatch.setenv("NOM_ORGANISATEUR", "<b>Alix</b> Martin")
     page = nouvelle_page(onglet="accueil").run()
