@@ -2,18 +2,19 @@
     position: relative;
     height: 560px;
     overflow: hidden;
-    border: 1px solid var(--filet, #E6DFD4);
-    border-radius: 3px;
-    background: #FAF7F2;
-    font-family: 'Jost', sans-serif;
+    border-radius: var(--rayon-l);
+    background: var(--papier-plan);
+    color: var(--encre);
+    font-family: var(--police-texte);
     font-size: 14px;
-    color: #141210;
 }
 
 .salle canvas {
     display: block;
     touch-action: none;
 }
+
+/* Commandes : pilules du kit posées sur la scène */
 
 .salle .commandes {
     position: absolute;
@@ -26,35 +27,48 @@
 }
 
 .salle button {
-    padding: 6px 12px;
-    border: 1px solid #141210;
-    border-radius: 3px;
-    background: #FFFFFF;
-    color: #141210;
-    font: inherit;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--selection);
+    box-shadow: var(--ombre-1);
+    color: var(--encre);
+    font: 500 14px/1 var(--police-texte);
     cursor: pointer;
+    transition: background 0.15s var(--sortie);
 }
 
-.salle button:hover { border-color: #80622F; color: #80622F; }
+.salle button:hover { background: var(--releve); }
 
-.salle button[aria-pressed="true"] { background: #141210; color: #FAF7F2; }
+.salle button[aria-pressed="true"] {
+    background: var(--bouton);
+    color: var(--bouton-encre);
+}
 
-.salle button:focus-visible { outline: 2px solid #B8975A; outline-offset: 2px; }
+.salle button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+/* Bulle d'une table survolée */
 
 .salle .bulle {
     position: absolute;
     display: none;
     max-width: 260px;
     padding: 10px 14px;
-    border: 1px solid #E6DFD4;
-    border-radius: 3px;
-    background: #FFFFFF;
+    border-radius: var(--rayon-m);
+    background: var(--surface);
+    box-shadow: var(--ombre-2);
+    color: var(--encre-2);
     pointer-events: none;
 }
 
 .salle .bulle strong {
     display: block;
-    font-family: 'Cormorant Garamond', serif;
+    color: var(--encre);
+    font-family: var(--police-titre);
     font-size: 20px;
     font-weight: 400;
 }
@@ -63,11 +77,13 @@
     position: absolute;
     bottom: 10px;
     left: 14px;
-    padding: 2px 8px;
-    border-radius: 3px;
-    background: rgba(255, 255, 255, 0.85);
-    font-size: 12px;
-    color: #6B645C;
+    right: 14px;
+    width: fit-content;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--voile);
+    color: var(--encre-2);
+    font-size: 14px;
     pointer-events: none;
 }
 
@@ -78,23 +94,24 @@
     bottom: 12px;
     width: 260px;
     padding: 14px 16px;
-    border: 1px solid #B8975A;
-    border-radius: 3px;
-    background: #FFFFFF;
-    box-shadow: 0 6px 24px rgba(20, 18, 16, 0.12);
+    border-radius: var(--rayon-m);
+    background: var(--surface);
+    box-shadow: var(--ombre-2);
+    color: var(--encre-2);
 }
 
 .salle .fiche strong {
     display: block;
     margin-bottom: 4px;
-    font-family: 'Cormorant Garamond', serif;
+    color: var(--encre);
+    font-family: var(--police-titre);
     font-size: 22px;
     font-weight: 400;
 }
 
-.salle .fiche p { margin: 4px 0; color: #4A443D; }
+.salle .fiche p { margin: 4px 0; }
 
-.salle .fiche .fiche-total { color: #141210; font-weight: 500; }
+.salle .fiche .fiche-total { color: var(--encre); font-weight: 500; }
 
 .salle .fiche-actions {
     display: flex;
@@ -104,12 +121,21 @@
 
 .salle .fiche a {
     flex: 1;
-    padding: 6px 12px;
-    border-radius: 3px;
-    background: #141210;
-    color: #FAF7F2;
+    padding: 8px 12px;
+    border-radius: var(--rayon-m);
+    background: var(--bouton);
+    color: var(--bouton-encre);
+    font: 500 14px/1 var(--police-texte);
     text-align: center;
     text-decoration: none;
 }
 
-.salle .fiche a:hover { background: #80622F; }
+.salle .fiche a:hover { opacity: 0.9; }
+
+@media (max-width: 767px) {
+    .salle button { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .salle button { transition: none; }
+}

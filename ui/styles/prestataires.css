@@ -1,0 +1,171 @@
+/* Prestataires : carnet du dossier et documents */
+
+.stApp .presta-intro {
+    margin: 0;
+    color: var(--encre-2);
+    font-size: 15px;
+    line-height: 1.55;
+}
+
+/* En-tête de section : titre à gauche, ajouts à droite */
+
+.stApp .st-key-presta-tete {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 18px;
+}
+
+.stApp .st-key-presta-tete > [data-testid="stElementContainer"]:first-child {
+    flex: 1;
+    min-width: 260px;
+}
+
+.stApp .st-key-presta-actions {
+    width: auto;
+    flex: none;
+    margin-left: auto;
+    gap: 8px;
+}
+
+/* Grille de cartons */
+
+.stApp [class*="st-key-presta-grille"] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
+    align-items: stretch;
+    gap: 22px;
+}
+
+/* Cartes d'une même rangée à hauteur égale, « Retirer » toujours en bas */
+
+.stApp [class*="st-key-carte-presta-"] {
+    height: 100%;
+    gap: 12px;
+    padding: 24px 24px 22px;
+}
+
+[class*="st-key-carte-presta-"] > :last-child { margin-top: auto; }
+
+.presta-entete {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.stApp .presta-entete :is(h3, p) { margin: 0; }
+
+.stApp .presta-meta {
+    color: var(--encre-3);
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+.stApp .presta-tarif {
+    flex: none;
+    color: var(--encre);
+    font-family: var(--police-titre);
+    font-size: 32px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.stApp .presta-notes {
+    margin: 0;
+    color: var(--encre-2);
+    font-size: 14.5px;
+    line-height: 1.55;
+}
+
+/* Statut : tag d'état et liste de changement sur la même ligne */
+
+.stApp [class*="st-key-presta-statut-"] {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+}
+
+.stApp [class*="st-key-presta-statut-"] > [data-testid="stElementContainer"]:last-child {
+    flex: none;
+    width: 190px;
+}
+
+.stApp [class*="st-key-carte-presta-"] .tag { white-space: normal; }
+
+/* Documents : lignes de fichier dans un carton */
+
+.document {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+.document .symbole {
+    color: var(--encre-2);
+    font-size: 24px;
+}
+
+.stApp .document p { margin: 0; }
+
+.stApp .document-nom {
+    overflow-wrap: anywhere;
+    color: var(--encre);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.stApp .document-detail {
+    color: var(--encre-3);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.stApp .st-key-carte-documents [class*="st-key-ligne-document-"]:last-child { box-shadow: none; }
+
+/* Réponse tirée des documents : texte libre signé d'une étincelle dorée */
+
+.stApp [class*="st-key-docs-reponse-"] {
+    gap: 8px;
+    padding: 4px 0 4px 34px;
+    position: relative;
+}
+
+.stApp [class*="st-key-docs-reponse-"]::before {
+    content: "auto_awesome";
+    position: absolute;
+    top: 4px;
+    left: 0;
+    font-family: "Material Symbols Rounded";
+    font-size: 22px;
+    line-height: 1;
+    background-image: var(--dorure);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.stApp .docs-question {
+    margin: 0;
+    color: var(--encre);
+    font-size: 15px;
+    font-weight: 500;
+}
+
+@media (max-width: 767px) {
+    .stApp [class*="st-key-presta-grille"] { grid-template-columns: 1fr; }
+
+    .stApp [class*="st-key-carte-presta-"] { padding: 20px 18px; }
+
+    .stApp .st-key-presta-actions {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .stApp [class*="st-key-presta-statut-"] > [data-testid="stElementContainer"]:last-child { width: 100%; }
+
+    .stApp .presta-tarif { font-size: 26px; }
+}

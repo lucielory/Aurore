@@ -1,0 +1,632 @@
+/* Coquille : fond, menu latéral, barre du haut, largeur de page, saisie AURORE */
+
+/* L'application est transparente : le ciel animé se voit derrière le contenu */
+
+.stApp {
+    z-index: 1;
+    background: transparent;
+    color: var(--encre);
+    font-variant-numeric: lining-nums;
+}
+
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+[data-testid="stBottom"] > div { background: transparent; }
+
+/* En-tête Streamlit : seul le bouton d'ouverture du menu reste visible */
+
+[data-testid="stHeader"],
+[data-testid="stToolbar"],
+[data-testid="stToolbar"] * {
+    background: transparent;
+    pointer-events: none;
+}
+
+[data-testid="stMainMenu"],
+[data-testid="stToolbarActions"],
+[data-testid="stAppDeployButton"],
+[data-testid="stDecoration"],
+[data-testid="stStatusWidget"],
+[data-testid="stHeaderActionElements"],
+[data-testid="stSidebarResizeHandle"],
+[data-testid="InputInstructions"],
+footer { display: none; }
+
+[data-testid="stExpandSidebarButton"],
+[data-testid="stSidebarCollapseButton"] button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: var(--ombre-1);
+    color: var(--encre);
+    pointer-events: auto;
+}
+
+[data-testid="stExpandSidebarButton"] {
+    position: fixed;
+    top: 14px;
+    left: 16px;
+}
+
+[data-testid="stExpandSidebarButton"] > *,
+[data-testid="stSidebarCollapseButton"] button > * { display: none; }
+
+[data-testid="stExpandSidebarButton"]::before,
+[data-testid="stSidebarCollapseButton"] button::before {
+    content: "menu";
+    font: 300 22px/1 "Material Symbols Rounded";
+}
+
+[data-testid="stSidebarCollapseButton"] button::before { content: "close"; }
+
+/* Page : 1180 px de contenu centrés, de la place pour la saisie fixe */
+
+[data-testid="stMainBlockContainer"] {
+    max-width: calc(var(--largeur-page) + 80px);
+    padding: 14px 40px 120px;
+}
+
+/* Menu latéral : le rail du faire-part */
+
+[data-testid="stSidebar"] {
+    background: var(--fond);
+    box-shadow: none;
+}
+
+/* Largeur fixe du menu : Streamlit l'écrit en style inline (menu redimensionnable), seul !important l'emporte */
+
+.stApp:not(:has([data-testid="stExpandSidebarButton"])) [data-testid="stSidebar"] {
+    width: var(--menu) !important;
+    min-width: var(--menu) !important;
+    max-width: var(--menu) !important;
+}
+
+[data-testid="stSidebarHeader"] { display: none; }
+
+[data-testid="stSidebarContent"] {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    scrollbar-gutter: auto;
+    scrollbar-width: none;
+}
+
+[data-testid="stSidebarUserContent"] {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin: 0;
+    padding: 26px 18px 18px;
+}
+
+[data-testid="stSidebarUserContent"] > div,
+[data-testid="stSidebarUserContent"] > div > [data-testid="stVerticalBlock"] {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+[data-testid="stSidebarUserContent"] [data-testid="stLayoutWrapper"]:has(> .st-key-menu-bas) { margin-top: auto; }
+
+[data-testid="stSidebar"] .logo { padding: 0 8px 14px; }
+
+/* Carte du dossier actif : la liste de choix est posée par-dessus, transparente */
+
+.st-key-menu-dossier { position: relative; }
+
+.carte-dossier {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 59px;
+    padding: 8px 10px;
+    border-radius: var(--rayon-m);
+    background: var(--surface);
+    box-shadow: var(--ombre-1);
+}
+
+.carte-dossier .monogramme {
+    flex: none;
+    width: 38px;
+    height: 38px;
+}
+
+.carte-dossier .textes {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+}
+
+.carte-dossier .nom,
+.carte-dossier .sous-ligne {
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.carte-dossier .sous-ligne {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* Le nom passe sur deux lignes plutôt que d'être coupé */
+
+.carte-dossier .nom {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-weight: 500;
+    color: var(--encre);
+}
+
+.carte-dossier .sous-ligne { color: var(--encre-3); }
+
+.carte-dossier .symbole {
+    font-size: 18px;
+    color: var(--encre-3);
+}
+
+.st-key-menu-dossier [data-testid="stElementContainer"]:has([data-testid="stSelectbox"]) {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+}
+
+.st-key-menu-dossier [data-testid="stSelectbox"],
+.st-key-menu-dossier .react-aria-ComboBox,
+.st-key-menu-dossier .react-aria-ComboBox > [role="group"] { height: 100%; }
+
+.stApp .st-key-menu-dossier .react-aria-ComboBox > [role="group"],
+.stApp .st-key-menu-dossier .react-aria-ComboBox > [role="group"]:hover,
+.stApp .st-key-menu-dossier .react-aria-ComboBox > [role="group"]:focus-within {
+    outline: none;
+    background: transparent;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+.stApp .st-key-menu-dossier input {
+    height: 100%;
+    color: transparent;
+    caret-color: transparent;
+    cursor: pointer;
+}
+
+.st-key-menu-dossier input::selection { background: transparent; }
+
+.stApp .st-key-menu-dossier input::placeholder { color: transparent; }
+
+.st-key-menu-dossier .react-aria-ComboBox button { opacity: 0; }
+
+.st-key-menu-dossier:has(input:focus-visible) .carte-dossier {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+/* Navigation */
+
+.st-key-menu-navigation {
+    gap: 2px;
+    margin-top: 14px;
+}
+
+.st-key-menu_messages { margin-bottom: 10px; }
+
+.stApp .st-key-menu-navigation button {
+    position: relative;
+    justify-content: flex-start;
+    min-height: 40px;
+    padding: 9px 12px;
+    border-radius: var(--rayon-s);
+    background: transparent;
+    box-shadow: none;
+    color: var(--encre-2);
+    font-size: 14.5px;
+    font-weight: 400;
+}
+
+.stApp .st-key-menu-navigation button:hover {
+    background: color-mix(in srgb, var(--encre) 5%, transparent);
+    color: var(--encre);
+}
+
+.stApp .st-key-menu-navigation button[kind="primary"] {
+    background: color-mix(in srgb, var(--encre) 6%, transparent);
+    color: var(--encre);
+    font-weight: 500;
+}
+
+:root[data-theme="light"] .stApp .st-key-menu-navigation button[kind="primary"] {
+    background: var(--surface);
+    box-shadow: var(--ombre-1);
+}
+
+.st-key-menu-navigation button[kind="primary"]::after {
+    content: "";
+    position: absolute;
+    left: 42px;
+    right: 12px;
+    bottom: 5px;
+    height: 1.5px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--dorure-1), var(--dorure-3), var(--dorure-2), transparent);
+}
+
+.st-key-menu-navigation button > div,
+.st-key-menu-navigation button [data-has-shortcut],
+.st-key-menu-navigation button [data-testid="stMarkdownContainer"] {
+    flex: 1;
+    width: 100%;
+}
+
+.st-key-menu-navigation button [data-has-shortcut] {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.st-key-menu-navigation button [data-testid="stIconMaterial"] {
+    font-size: 18px;
+    color: inherit;
+}
+
+.st-key-menu-navigation button p {
+    display: flex;
+    align-items: center;
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+.st-key-menu-navigation button code {
+    min-width: 22px;
+    height: 22px;
+    margin-left: auto;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--encre);
+    color: var(--fond);
+    font: 500 12px/22px var(--police-texte);
+    text-align: center;
+}
+
+.st-key-menu-nouveau { margin-top: 12px; }
+
+/* Pied du menu : profil, espace, déconnexion */
+
+.st-key-menu-bas {
+    gap: 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--filet);
+}
+
+.stApp .st-key-profil { width: 100%; }
+
+.stApp .st-key-profil [data-testid="stWidgetLabel"] [data-testid="stMarkdownContainer"] p {
+    padding-left: 6px;
+    color: var(--encre-3);
+    font-size: 14px;
+    font-weight: 400;
+}
+
+.stApp .st-key-profil [role="radiogroup"] {
+    display: grid;
+    grid-template-columns: repeat(3, max-content);
+    justify-content: space-between;
+    width: 100%;
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--rayon-m);
+}
+
+.stApp .st-key-profil button[data-variant="segmented_control"] {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 2px;
+    border-radius: var(--rayon-s);
+    font-size: 14px;
+}
+
+.stApp .st-key-profil button[data-variant="segmented_control"] p {
+    overflow: visible;
+    text-overflow: clip;
+}
+
+.stApp .st-key-menu-bas [data-testid="stBaseButton-tertiary"] {
+    min-height: 44px;
+    padding: 8px 6px;
+    color: var(--encre-2);
+    font-size: 14px;
+    font-weight: 400;
+}
+
+.st-key-menu-bas [data-testid="stBaseButton-tertiary"] [data-testid="stIconMaterial"] { font-size: 16px; }
+
+/* Barre du haut : recherche, jour / nuit, cloche */
+
+.st-key-barre {
+    position: relative;
+    width: 100%;
+    gap: 12px;
+    min-height: 44px;
+    margin-bottom: 14px;
+    flex-wrap: nowrap;
+}
+
+.st-key-barre [data-testid="stElementContainer"]:has(> [data-testid="stMarkdown"] .logo) { display: none; }
+
+[data-testid="stLayoutWrapper"]:has(> .st-key-barre-recherche) {
+    flex: 1 1 auto;
+    max-width: 620px;
+}
+
+.stApp .st-key-recherche .react-aria-ComboBox > [role="group"] {
+    position: relative;
+    min-height: 44px;
+    padding-left: 30px;
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: var(--ombre-1);
+}
+
+:root[data-theme="light"] .stApp .st-key-recherche .react-aria-ComboBox > [role="group"] {
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+    backdrop-filter: blur(10px);
+}
+
+.st-key-recherche .react-aria-ComboBox > [role="group"]::before {
+    content: "search";
+    position: absolute;
+    left: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--encre-3);
+    font: 400 20px/1 "Material Symbols Rounded";
+    pointer-events: none;
+}
+
+.st-key-recherche input { font-size: 14.5px; }
+
+.st-key-recherche .react-aria-ComboBox button { display: none; }
+
+.stApp .st-key-ciel {
+    flex: none;
+    width: auto;
+    margin-left: auto;
+}
+
+[data-testid="stLayoutWrapper"]:has(> .st-key-cloche) {
+    flex: none;
+    width: auto;
+}
+
+.stApp .st-key-cloche [data-testid="stPopoverButton"] {
+    position: relative;
+    width: 44px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: var(--ombre-1);
+    color: var(--encre);
+}
+
+.st-key-cloche [data-testid="stPopoverButton"] [data-testid="stIconMaterial"] { font-size: 20px; }
+
+.st-key-cloche [data-testid="stPopoverButton"] div[aria-hidden="true"] { display: none; }
+
+.st-key-cloche [data-testid="stPopoverButton"] p {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 2px;
+    border-radius: 999px;
+    background: var(--encre);
+    box-shadow: 0 0 0 2px var(--fond);
+    color: var(--fond);
+    font: 600 12px/22px var(--police-texte);
+    text-align: center;
+}
+
+.st-key-cloche [data-testid="stPopoverButton"] p:empty { display: none; }
+
+/* Cloche ouverte : son infobulle se retire pour ne pas couvrir la liste */
+
+body:has(.st-key-cloche [aria-expanded="true"]) [role="tooltip"]:has([data-testid="stTooltipContent"]) { display: none; }
+
+/* Saisie AURORE : le « composer » fixé en bas de page */
+
+.st-key-saisie {
+    position: fixed;
+    z-index: 35;
+    left: calc(var(--menu) + 40px);
+    right: 40px;
+    bottom: 18px;
+    width: auto;
+    max-width: var(--largeur-page);
+    margin: 0 auto;
+}
+
+.stApp:has([data-testid="stExpandSidebarButton"]) .st-key-saisie { left: 40px; }
+
+.st-key-saisie [data-testid="stChatInput"] > div {
+    position: relative;
+    min-height: 56px;
+    padding: 7px 7px 7px 10px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: var(--ombre-2);
+}
+
+:root:not([data-theme="light"]) .st-key-saisie [data-testid="stChatInput"] > div::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--dorure-1), var(--dorure-3), var(--dorure-2), var(--dorure-4), var(--dorure-1));
+    opacity: 0.25;
+    mask: linear-gradient(currentColor 0 0) content-box, linear-gradient(currentColor 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+}
+
+.st-key-saisie [data-testid="stChatInput"] > div:focus-within {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.st-key-saisie textarea {
+    color: var(--encre);
+    font-size: 15px;
+}
+
+.st-key-saisie textarea::placeholder { color: var(--encre-3); }
+
+.st-key-saisie textarea:placeholder-shown {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.st-key-saisie [data-testid="stChatInputFileUploadButton"] button,
+.stApp .st-key-saisie [data-testid="stChatInputMicButton"],
+.stApp .st-key-saisie [data-testid="stChatInputSubmitButton"] {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--encre);
+}
+
+.stApp .st-key-saisie [data-testid="stChatInputSubmitButton"],
+.stApp .st-key-saisie [data-testid="stChatInputSubmitButton"]:disabled {
+    background: var(--bouton);
+    color: var(--bouton-encre);
+}
+
+.st-key-saisie [data-testid="stChatInput"] svg {
+    width: 20px;
+    height: 20px;
+}
+
+/* En-tête du dossier ouvert : récapitulatif dépliant et bandeau des messages */
+
+.details-dossier {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px 24px;
+    margin: 0;
+}
+
+.details-dossier dt {
+    color: var(--encre-3);
+    font-size: 14px;
+}
+
+.stApp .details-dossier dd {
+    margin: 2px 0 0;
+    color: var(--encre);
+    font-size: 15px;
+}
+
+.stApp .a-definir {
+    margin: 12px 0 0;
+    color: var(--encre-2);
+    font-size: 14px;
+}
+
+/* Mobile : menu en tiroir, barre compacte */
+
+@media (max-width: 767px) {
+    [data-testid="stMainBlockContainer"] { padding: 12px 16px 110px; }
+
+    [data-testid="stExpandSidebarButton"] {
+        top: 12px;
+        left: 16px;
+    }
+
+    [data-testid="stSidebarHeader"] {
+        display: flex;
+        justify-content: flex-end;
+        height: auto;
+        padding: 12px 18px 0;
+    }
+
+    /* Barre collante sur un voile opaque ; le bouton du menu, fixe, s'y loge à gauche */
+
+    [data-testid="stLayoutWrapper"]:has(> .st-key-barre) {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        margin: -12px -16px 0;
+        padding: 12px 16px 10px;
+        background: var(--voile);
+        backdrop-filter: blur(14px);
+    }
+
+    .st-key-barre {
+        gap: 8px;
+        padding-left: 56px;
+        margin-bottom: 0;
+    }
+
+    .st-key-barre [data-testid="stElementContainer"]:has(> [data-testid="stMarkdown"] .logo) {
+        display: block;
+        width: auto;
+        flex: none;
+    }
+
+    .st-key-barre .logo-nom { font-size: 24px; }
+
+    .st-key-barre .soleil-levant { display: none; }
+
+    [data-testid="stLayoutWrapper"]:has(> .st-key-barre-recherche) {
+        flex: 0 0 44px;
+        margin-left: auto;
+    }
+
+    [data-testid="stLayoutWrapper"]:has(> .st-key-barre-recherche:focus-within) {
+        position: absolute;
+        inset: 0 0 auto 56px;
+        z-index: 2;
+        max-width: none;
+    }
+
+    .stApp .st-key-barre-recherche:not(:focus-within) .react-aria-ComboBox > [role="group"] { padding-left: 0; }
+
+    .st-key-barre-recherche:not(:focus-within) input { opacity: 0; }
+
+    .stApp .st-key-barre:has(.st-key-barre-recherche) .st-key-ciel { margin-left: 0; }
+
+    .st-key-saisie {
+        left: 12px;
+        right: 12px;
+        bottom: 10px;
+    }
+
+    .stApp:has([data-testid="stExpandSidebarButton"]) .st-key-saisie { left: 12px; }
+
+    /* Tiroir ouvert : voile sur la page, saisie masquée */
+
+    .stApp:has([data-testid="stSidebar"][data-collapsed="false"]) [data-testid="stMain"]::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        background: var(--voile-tiroir);
+        pointer-events: none;
+    }
+
+    .stApp:has([data-testid="stSidebar"][data-collapsed="false"]) .st-key-saisie { display: none; }
+}
