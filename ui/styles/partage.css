@@ -6,7 +6,7 @@
 
 /* Faire-part : texte lisible dans sa carte */
 
-.stApp .st-key-carte-faire-part p {
+.stApp .st-key-carte-faire-part p:not(button p) {
     max-width: 68ch;
     color: var(--encre);
     font-size: 15px;

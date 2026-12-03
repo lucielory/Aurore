@@ -237,7 +237,7 @@
 
 [class*="st-key-carte-"],
 [class*="st-key-alerte-"] {
-    padding: 18px 20px 20px;
+    padding: 22px 24px 24px;
     border-radius: var(--rayon-l);
     background: var(--surface);
     box-shadow: var(--ombre-1);
@@ -281,8 +281,8 @@
 
 [class*="st-key-carton-"] {
     --encoche: 12px;
-    gap: 12px;
-    padding: 20px 22px;
+    gap: 16px;
+    padding: 22px 24px;
     border-radius: var(--rayon-xs);
     background: var(--surface);
     mask:
@@ -455,7 +455,7 @@
 
 [class*="st-key-ligne-"] {
     gap: 16px;
-    padding: 14px 0;
+    padding: 16px 0;
     box-shadow: inset 0 -1px var(--filet);
     flex-wrap: nowrap;
 }
@@ -883,7 +883,7 @@
 
 .stApp [class*="st-key-actions-"] {
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 12px;
 }
 
 /* Mention sous la discussion */

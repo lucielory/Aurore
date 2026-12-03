@@ -168,7 +168,7 @@
 [class*="st-key-facture-"] {
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 10px 12px;
+    gap: 14px 12px;
 }
 
 .facture {
@@ -192,7 +192,7 @@
 
 .devis {
     display: grid;
-    gap: 12px;
+    gap: 16px;
 }
 
 .devis-entete {
@@ -244,7 +244,7 @@
 
 [class*="st-key-devis-actions-"] {
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 10px;
 }
 
 /* Alertes de facture : l'action passe sous le texte sur mobile */

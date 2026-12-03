@@ -224,9 +224,24 @@ class VuePlanning(Vue):
                 autre = st.text_input("Ou avec quelqu'un d'autre (ex : les clients, la témoin)")
                 avec = autre or ("" if prestataire_choisi == AUCUN else prestataire_choisi)
 
-                if st.form_submit_button("Ajouter le rendez-vous") and titre:
-                    date_heure = datetime.combine(jour, heure).isoformat()
-                    conflit = self.ctx.agenda.ajouter_rdv(titre, date_heure, duree, lieu, avec, None if type_choisi == CHOIX_TYPE_RDV else type_choisi)
+                if st.form_submit_button("Ajouter le rendez-vous"):
+                    debut = datetime.combine(jour, heure)
+
+                    # Sans ces messages, le rendez-vous n'apparaissait pas et rien n'expliquait pourquoi
+                    if not titre.strip():
+                        st.error("Indiquez un titre pour le rendez-vous.", icon=":material/warning:")
+                        return
+
+                    if debut < datetime.now():
+                        st.error(
+                            f"Ce créneau ({date_longue(debut)} à {heure_lisible(debut)}) est déjà passé : choisissez une date ou une heure à venir.",
+                            icon=":material/warning:"
+                        )
+                        return
+
+                    conflit = self.ctx.agenda.ajouter_rdv(
+                        titre.strip(), debut.isoformat(), duree, lieu, avec, None if type_choisi == CHOIX_TYPE_RDV else type_choisi
+                    )
 
                     if conflit and self.ctx.profil != ORGANISATEUR:
                         st.error("Ce créneau est déjà pris dans l'agenda de l'organisateur. Choisissez un autre horaire.", icon=":material/warning:")

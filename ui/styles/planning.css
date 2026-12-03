@@ -229,7 +229,7 @@
 
 .stApp .st-key-jourj-actions {
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 12px;
     margin: 6px 0 10px;
 }
 
@@ -398,7 +398,7 @@
 
 .carte-table {
     display: grid;
-    gap: 4px;
+    gap: 6px;
     height: 100%;
     padding: 18px 20px;
     border-radius: var(--rayon-l);
@@ -433,11 +433,11 @@
 
 /* Agenda : un rendez-vous par carte */
 
-.st-key-agenda-liste { gap: 12px; }
+.st-key-agenda-liste { gap: 18px; }
 
 [class*="st-key-rdv-"] {
-    gap: 12px;
-    padding: 16px 20px;
+    gap: 20px;
+    padding: 22px 24px;
     border-radius: var(--rayon-l);
     background: var(--surface);
     box-shadow: var(--ombre-1);

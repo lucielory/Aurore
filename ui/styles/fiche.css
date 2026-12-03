@@ -3,7 +3,7 @@
 /* Cartes : mêmes marges intérieures que les cartes du kit */
 
 .stApp [class*="st-key-carte-fiche"] {
-    gap: 14px;
+    gap: 18px;
     padding: 24px 26px 26px;
 }
 
@@ -67,7 +67,7 @@
 /* Historique des échanges */
 
 .stApp [class*="st-key-carte-echange-"] {
-    gap: 4px;
+    gap: 8px;
     padding: 18px 22px 16px;
 }
 
@@ -92,7 +92,7 @@
 /* Suppression du dossier : zone à part, action teintée de danger */
 
 .stApp .st-key-fiche-suppression {
-    gap: 10px;
+    gap: 14px;
     margin-top: 14px;
     padding: 18px 20px 20px;
     border-radius: var(--rayon-m);
