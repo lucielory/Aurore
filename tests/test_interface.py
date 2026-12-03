@@ -483,6 +483,16 @@ def test_dossiers_paiements_et_conflits_sont_seulement_derriere_leur_repere(cart
     assert any((bouton.key or "").startswith(f"voir_{carte}_") for bouton in page.button)
 
 
+def test_les_donnees_de_demonstration_sont_tout_en_bas_de_l_accueil():
+    page = nouvelle_page(onglet="accueil").run()
+
+    # Hors des deux colonnes « Aujourd'hui / AURORE » et « Prochains événements », et en dernier sur la page
+    page_accueil = page.main.children[1]
+    blocs = [bloc.proto.id.split("-", 2)[-1] for bloc in page_accueil.children.values() if hasattr(bloc.proto, "id")]
+
+    assert blocs[-2:] == ["accueil-grille", "accueil-demo"]
+
+
 def test_la_frise_du_jour_n_affiche_plus_le_soleil():
     page = nouvelle_page(onglet="accueil").run()
     frise = next(texte.value for texte in page.markdown if "frise-jour" in texte.value)
