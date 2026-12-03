@@ -563,15 +563,13 @@
 
 .st-key-carte-accueil-echange { gap: 12px; }
 
-/* Données de démonstration */
+/* Données de démonstration : tout en bas de la page, discret, séparé par un simple filet */
 
 .st-key-accueil-demo {
-    gap: 12px;
-    margin-top: 56px;
-    padding: 18px 20px;
-    border-radius: var(--rayon-m);
-    background: var(--surface);
-    box-shadow: var(--ombre-1);
+    gap: 8px;
+    margin-top: 96px;
+    padding: 20px 0 0;
+    box-shadow: inset 0 1px var(--filet);
 }
 
 .stApp .demo {
@@ -579,15 +577,15 @@
     align-items: flex-start;
     gap: 12px;
     margin: 0;
-    color: var(--encre);
-    font-size: 14.5px;
+    color: var(--encre-3);
+    font-size: 13.5px;
     line-height: 1.5;
 }
 
 .demo .symbole {
-    margin-top: 2px;
-    color: var(--info);
-    font-size: 18px;
+    margin-top: 1px;
+    color: var(--encre-3);
+    font-size: 16px;
 }
 
 .demo b {
@@ -595,7 +593,7 @@
     font-weight: 500;
 }
 
-.st-key-accueil-demo [data-testid="stElementContainer"]:has(.stButton) { margin-left: 30px; }
+.st-key-accueil-demo [data-testid="stElementContainer"]:has(.stButton) { margin-left: 28px; }
 
 /* Tablette : le héros passe sur une colonne */
 
@@ -652,8 +650,9 @@
     .save-the-date .rebours b { font-size: 28px; }
 
     .st-key-accueil-grille,
-    .st-key-accueil-demander,
-    .st-key-accueil-demo { margin-top: 32px; }
+    .st-key-accueil-demander { margin-top: 32px; }
+
+    .st-key-accueil-demo { margin-top: 56px; }
 
     .frise-jour { height: 84px; }
 

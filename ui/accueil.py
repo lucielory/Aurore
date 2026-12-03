@@ -586,4 +586,6 @@ class VueAccueil(Vue):
             with droite:
                 # Les dossiers à traiter sont derrière leur repère en haut, comme les paiements et les conflits
                 self.afficher_evenements(donnees["a_surveiller"])
-                self.afficher_demo()
+
+        # Tout en bas, sous « Demander à AURORE », en discret : ce n'est pas une information du quotidien
+        self.afficher_demo()
