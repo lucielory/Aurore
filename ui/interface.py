@@ -106,7 +106,7 @@ class InterfaceUtilisateur(Vue):
     def choisir_vue(self):
         self.ctx.profil = st.segmented_control(
             "Espace", [nom for nom in PROFILS if PROFILS_ACTIFS.get(nom, True)], default=ORGANISATEUR, key="profil", format_func=LIBELLES_PROFIL.get,
-            required=True
+            bind="query-params", required=True
         )
 
         if self.ctx.profil == PRESTATAIRE and self.ctx.dossier_id and self.ctx.carnet.prestataires:
