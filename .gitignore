@@ -239,3 +239,7 @@ static/publications/
 
 annuaire_prestataires.json
 aurore_etat.json
+
+credentials.json
+token.json
+.env
