@@ -55,6 +55,16 @@ def test_marquer_payee(tmp_path):
     assert budget.factures_a_payer() == []
 
 
+
+def test_deux_factures_du_meme_nom_se_reglent_une_par_une(tmp_path):
+    budget = budget_traiteur(tmp_path)
+    budget.ajouter_facture("Traiteur", "Acompte", 1500, "2026-12-01", False)
+    budget.ajouter_facture("Traiteur", "Acompte", 1500, "2026-12-15", False)
+
+    budget.marquer_payee("Traiteur", "Acompte")
+
+    assert len(budget.factures_a_payer()) == 1
+
 def test_devis_accepte_cree_acompte_et_solde_sans_doublon(tmp_path):
     budget = budget_traiteur(tmp_path)
     montants = {"ttc": 1000, "acompte": 300}
@@ -77,5 +87,4 @@ def test_budget_et_factures_d_un_prestataire(tmp_path):
     traiteur = {"nom": "Saveurs d'Orient", "categorie": "Traiteur", "poste_budget": None}
 
     assert budget.prevu_pour(traiteur) == 5000
-    assert [facture["libelle"] for facture in budget.factures_de(traiteur)] == ["Acompte", "Frais Saveurs d'Orient"]
     assert budget.resume()[0] == {"nom": "Traiteur", "montant_prevu": 5000, "engage": 1500}

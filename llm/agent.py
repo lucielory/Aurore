@@ -8,9 +8,8 @@ from groq import APIError, BadRequestError
 from PIL import Image, ImageOps
 
 from config.evenements import description_champs_llm, type_du_dossier
-from config.profils import CLIENTS, ORGANISATEUR, PRESTATAIRE
+from config.profils import CLIENTS, ORGANISATEUR
 from llm.base import Agent
-from metier.rgpd import peut_recevoir_sante
 from textes import date_longue
 
 
@@ -36,7 +35,6 @@ PROFILS = {
         "complice ; pour un événement d'entreprise, vouvoie-les, ton "
         "professionnel et cordial."
     ),
-    PRESTATAIRE: "un prestataire (traiteur, DJ, domaine...) qui travaille sur cet événement. Vouvoie-le ou la, ton professionnel."
 }
 
 
@@ -147,19 +145,11 @@ class AgentConversation(Agent):
                 "ou suppression, annonce précisément ce que tu vas faire et attends un « oui » explicite."
             )
 
-        prestataire = getattr(avec_outils, "prestataire", None)
         fiche = None
 
-        if prestataire:
+        if avec_outils:
             fiche_evenement = avec_outils.fiche_evenement
-            fiche = fiche_evenement.infos_pour_prestataire(avec_sante=peut_recevoir_sante(fiche_evenement.donnees, prestataire))
-            consignes += (
-                f" Ce prestataire est {prestataire['nom']} ({prestataire['categorie']}). "
-                "Ne lui révèle jamais le budget de l'événement, les autres prestataires, les notes internes "
-                "ni les coordonnées des clients. Tu ne vois que ses propres rendez-vous et devis."
-            )
-        elif avec_outils:
-            fiche = avec_outils.fiche_evenement.infos_sans_historique()
+            fiche = fiche_evenement.infos_sans_historique() if profil == ORGANISATEUR else fiche_evenement.infos_pour_clients()
 
         if fiche:
             consignes += (

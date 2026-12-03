@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 
 from donnees.stockage import Emplacement, charger_donnees, sauvegarder_donnees
-from metier.prestataires import meme_nom, normaliser_nom
+from metier.prestataires import meme_nom
 
 
 POSTE_ORGANISATION = "Organisation"
@@ -41,12 +41,15 @@ class Budget:
         self.sauvegarder()
 
     def marquer_payee(self, nom_poste: str, libelle: str) -> None:
-        for poste in self.postes:
-            if poste["nom"] == nom_poste:
-                for facture in poste["factures"]:
-                    if facture["libelle"] == libelle:
-                        facture["payee"] = True
-        self.sauvegarder()
+        # Deux factures peuvent porter le même libellé : on n'en règle qu'une
+        facture = next((
+            facture for poste in self.postes if poste["nom"] == nom_poste
+            for facture in poste["factures"] if facture["libelle"] == libelle and not facture["payee"]
+        ), None)
+
+        if facture:
+            facture["payee"] = True
+            self.sauvegarder()
 
     def facture_existe(self, libelle: str) -> bool:
         return any(facture["libelle"] == libelle for poste in self.postes for facture in poste["factures"])
@@ -76,17 +79,6 @@ class Budget:
                     return poste["montant_prevu"]
 
         return None
-
-    def factures_de(self, prestataire: dict) -> list[dict]:
-        nom = normaliser_nom(prestataire["nom"])
-        postes = {prestataire["poste_budget"], prestataire["categorie"]}
-
-        return [
-            {**facture, "poste": poste["nom"]}
-            for poste in self.postes
-            for facture in poste["factures"]
-            if poste["nom"] in postes or nom in normaliser_nom(facture["libelle"])
-        ]
 
     def enregistrer_devis(self, numero: str, montants: dict, poste: str, echeance_solde: date) -> None:
         if poste not in [poste_existant["nom"] for poste_existant in self.postes]:

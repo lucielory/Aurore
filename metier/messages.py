@@ -32,8 +32,6 @@ DELAI_RAPPEL = 1
 DELAI_PAIEMENT = 3
 DELAI_AVIS = 3
 
-STATUTS_MESSAGE = ["brouillon", "à valider", "validé", "envoyé", "annulé"]
-
 TRANSITIONS = {
     "brouillon": {"à valider", "annulé"},
     "à valider": {"validé", "brouillon", "annulé"},

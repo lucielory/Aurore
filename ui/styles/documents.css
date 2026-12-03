@@ -1,0 +1,69 @@
+/* Documents du dossier et réponses tirées des documents */
+
+.stApp .docs-intro {
+    margin: 0;
+    color: var(--encre-2);
+    font-size: 15px;
+    line-height: 1.55;
+}
+
+/* Documents : lignes de fichier dans un carton */
+
+.document {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+.document .symbole {
+    color: var(--encre-2);
+    font-size: 24px;
+}
+
+.stApp .document p { margin: 0; }
+
+.stApp .document-nom {
+    overflow-wrap: anywhere;
+    color: var(--encre);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.stApp .document-detail {
+    color: var(--encre-3);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.stApp .st-key-carte-documents [class*="st-key-ligne-document-"]:last-child { box-shadow: none; }
+
+/* Réponse tirée des documents : texte libre signé d'une étincelle dorée */
+
+.stApp [class*="st-key-docs-reponse-"] {
+    gap: 8px;
+    padding: 4px 0 4px 34px;
+    position: relative;
+}
+
+.stApp [class*="st-key-docs-reponse-"]::before {
+    content: "auto_awesome";
+    position: absolute;
+    top: 4px;
+    left: 0;
+    font-family: "Material Symbols Rounded";
+    font-size: 22px;
+    line-height: 1;
+    background-image: var(--dorure);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.stApp .docs-question {
+    margin: 0;
+    color: var(--encre);
+    font-size: 15px;
+    font-weight: 500;
+}

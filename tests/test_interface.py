@@ -1,6 +1,6 @@
 import io
+import re
 from datetime import date
-from html import escape
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,12 +10,13 @@ from groq import APIConnectionError
 from PIL import Image
 from streamlit.testing.v1 import AppTest
 
-from config.profils import CLIENTS, ORGANISATEUR, PRESTATAIRE
+from config.profils import CLIENTS, ORGANISATEUR
 from donnees.dossiers import NOM_FICHE, NOM_SELECTION, chemin, emplacement, emplacement_acces, emplacement_annuaire, lister
 from donnees.fiche_evenement import FicheEvenement
 from donnees.stockage import charger_donnees
 from llm.agent import AgentConversation
 from metier.acces import LiensAcces
+from metier.accueil import synthese
 from metier.achats_salle import POSTE_BUDGET
 from metier.budget import Budget
 from metier.documents import Documents
@@ -26,6 +27,7 @@ from metier.jour_j import JourJ, creer_tables
 from metier.prestataires import Annuaire, Carnet
 from metier.salle import tables_necessaires
 from textes import LIBELLES_PROFIL, LIBELLES_SECTIONS, ONGLETS, PAGES_SANS_DOSSIER
+from ui.barre import CLE_CLOCHE
 from ui.commun import ESPACES
 from ui.commun import pages_du_menu as menu_attendu
 from ui.design import sans_icone
@@ -139,11 +141,9 @@ def test_chaque_ecran_s_affiche_avec_des_donnees(profil, onglet, section):
     assert not page.exception
 
 
-@pytest.mark.parametrize("profil", [CLIENTS, PRESTATAIRE])
-def test_un_lien_impose_sa_vue_et_son_dossier(profil):
-    dossier_id, carnet = dossier_avec_prestataires()
-    prestataire = carnet.prestataires[0]["id"] if profil == PRESTATAIRE else None
-    jeton = LiensAcces(emplacement_acces()).creer(profil, dossier_id, prestataire)
+def test_un_lien_impose_sa_vue_et_son_dossier():
+    dossier_id, _ = dossier_avec_prestataires()
+    jeton, _ = LiensAcces(emplacement_acces()).creer(dossier_id)
     page = AppTest.from_file(APP, default_timeout=60)
     page.query_params["acces"] = jeton
     page.query_params["profil"] = "Organisateur"
@@ -151,52 +151,9 @@ def test_un_lien_impose_sa_vue_et_son_dossier(profil):
     page.run()
 
     assert not page.exception
-    assert pages_du_menu(page) == ESPACES[profil]
+    assert pages_du_menu(page) == ESPACES[CLIENTS]
     assert "Nouveau dossier" not in [bouton.label for bouton in page.button]
     assert "Tom" not in " ".join(texte.value for texte in page.markdown)
-
-
-def test_le_prestataire_technique_voit_le_materiel_sans_la_facturation():
-    nouvelle_page().run()
-    dossier = next(
-        dossier for dossier in lister() if dossier["noms"] == "Claire Dubois"
-    )
-    carnet = Carnet(
-        Annuaire(emplacement_annuaire()),
-        emplacement(dossier["id"], NOM_SELECTION)
-    )
-    studio = next(
-        prestataire for prestataire in carnet.prestataires
-        if prestataire["nom"] == "Studio Lumen"
-    )
-    jeton = LiensAcces(emplacement_acces()).creer(
-        PRESTATAIRE, dossier["id"], studio["id"]
-    )
-    page = AppTest.from_file(APP, default_timeout=60)
-    page.query_params["acces"] = jeton
-    page.run()
-    textes = " ".join(texte.value for texte in page.markdown)
-
-    assert not page.exception
-    assert "Matériel technique" in textes and "micros sans fil" in textes
-    assert "bon de commande" not in textes
-
-
-def test_l_imprimeur_voit_les_noms_par_table_sans_les_regimes():
-    dossier_id, carnet = dossier_avec_prestataires()
-    remplir(dossier_id)
-    imprimeur = carnet.ajouter_prestataire("Encre & Papier", "Papeterie / Imprimeur", "", "", "", "", 0, None, "")
-    page = AppTest.from_file(APP, default_timeout=60)
-    page.query_params["acces"] = LiensAcces(emplacement_acces()).creer(PRESTATAIRE, dossier_id, imprimeur)
-    page.session_state[f"onglets_{PRESTATAIRE}"] = ONGLETS["evenement"]
-    page.run()
-    tableaux = " ".join(str(tableau.value) for tableau in page.dataframe)
-    textes = " ".join(texte.value for texte in page.markdown) + tableaux
-
-    assert not page.exception
-    assert "Paul Martin (+1)" in tableaux and "Table 1" in tableaux and "Zoé" in tableaux
-    assert "Végan" not in textes and "noix" not in textes
-    assert "Télécharger la liste (Excel, CSV)" in [bouton.label for bouton in page.get("download_button")]
 
 
 def test_modifier_la_fiche_est_enregistre():
@@ -313,21 +270,23 @@ def test_cle_groq_absente(monkeypatch):
     assert "GROQ_KEY" in page.error[0].value
 
 
-def test_creer_puis_revoquer_un_lien_prive():
+def test_creer_puis_revoquer_un_acces_client():
     page, dossier_id = ecran_du_mariage(onglet="fiche")
     page.run()
     avant = {lien["id"] for lien in LiensAcces(emplacement_acces()).du_dossier(dossier_id)}
-    bouton(page, "Créer un lien privé").click().run()
+    bouton(page, "Créer un accès client").click().run()
     nouveau = next(lien["id"] for lien in LiensAcces(emplacement_acces()).du_dossier(dossier_id) if lien["id"] not in avant)
+    code, lien = (element.value for element in page.code)
 
-    assert "acces=" in page.code[0].value
+    assert LiensAcces(emplacement_acces()).acces_par_code(code).dossier_id == dossier_id
+    assert "acces=" in lien
 
     page.button(key=f"revoquer_{nouveau}").click().run()
     assert nouveau not in [lien["id"] for lien in LiensAcces(emplacement_acces()).liens]
 
 
 def test_interroger_un_document_affiche_ses_sources(monkeypatch):
-    page, dossier_id = ecran_du_mariage(onglet="prestataires", section="documents")
+    page, dossier_id = ecran_du_mariage(onglet="budget", section="documents")
     documents = Documents(emplacement(dossier_id, "documents_data"), chemin(dossier_id, "documents"))
     documents.ajouter("abc", "contrat.txt", b"Acompte 30 %", 1)
     reponses = [{"question": "Acompte ?", "reponse": "30 %", "sources": [{"document": "contrat.txt", "page": 1, "texte": "Acompte 30 %"}]}]
@@ -362,6 +321,18 @@ def test_choisir_la_salle_puis_placer_le_dj():
 
 
 
+def test_le_budget_s_affiche_avec_deux_factures_du_meme_nom():
+    page, dossier_id = ecran_du_mariage(onglet="budget", section="budget")
+    budget = Budget(emplacement(dossier_id, "budget_data"))
+    poste = budget.postes[0]["nom"]
+    budget.ajouter_facture(poste, "Acompte en double", 100, "2027-01-01", False)
+    budget.ajouter_facture(poste, "Acompte en double", 100, "2027-01-01", False)
+    page.run()
+
+    assert not page.exception
+    assert any("Acompte en double" in texte.value for texte in page.markdown)
+
+
 def test_la_salle_en_3d_donne_la_liste_d_achats_et_l_ajoute_au_budget():
     page, dossier_id = ecran_du_mariage(onglet="planning", section="salle_3d")
     page.run()
@@ -376,6 +347,7 @@ def test_la_salle_en_3d_donne_la_liste_d_achats_et_l_ajoute_au_budget():
 
     assert not page.exception
     assert POSTE_BUDGET in postes
+
 
 def test_creer_la_salle_depuis_une_photo():
     page, dossier_id = ecran_du_mariage(onglet="planning", section="salle_3d")
@@ -537,7 +509,7 @@ def test_au_lancement_aucun_client_n_est_ouvert():
 
     assert not page.exception
     assert page.session_state["dossier_actif"] is None
-    assert pages_du_menu(page) == ["accueil", "liste_clients", "prestataires", "statistiques"]
+    assert pages_du_menu(page) == ["accueil", "liste_clients", "statistiques"]
 
 
 def test_la_page_clients_ouvre_la_fiche_du_client_choisi():
@@ -553,14 +525,14 @@ def test_la_page_clients_ouvre_la_fiche_du_client_choisi():
 
 
 def test_fermer_le_client_revient_aux_pages_globales():
-    page, _ = ecran_du_mariage(onglet="prestataires")
+    page, _ = ecran_du_mariage(onglet="fiche")
     page.run()
     page.button(key="fermer_dossier").click().run()
 
     assert not page.exception
     assert page.session_state["dossier_actif"] is None
-    assert page.session_state["onglets_organisateur"] == ONGLETS["prestataires"]
-    assert pages_du_menu(page) == ["accueil", "liste_clients", "prestataires", "statistiques"]
+    assert page.session_state["onglets_organisateur"] == ONGLETS["accueil"]
+    assert pages_du_menu(page) == ["accueil", "liste_clients", "statistiques"]
 
 
 def test_aller_a_l_accueil_ferme_le_client():
@@ -570,22 +542,6 @@ def test_aller_a_l_accueil_ferme_le_client():
 
     assert not page.exception
     assert page.session_state["dossier_actif"] is None
-
-
-def test_le_carnet_commun_montre_tous_les_prestataires_et_leurs_clients():
-    dossier_id, carnet = dossier_avec_prestataires()
-    prestataire = carnet.prestataires[0]
-    page = nouvelle_page(onglet="prestataires").run()
-    textes = " ".join(texte.value for texte in page.markdown)
-
-    assert not page.exception
-    assert escape(prestataire["nom"]) in textes
-    assert any(bouton.key == f"carnet_{prestataire['id']}_{dossier_id}" for bouton in page.button)
-
-    page.button(key=f"carnet_{prestataire['id']}_{dossier_id}").click().run()
-
-    assert page.session_state["dossier_actif"] == dossier_id
-    assert page.session_state["onglets_organisateur"] == ONGLETS["prestataires"]
 
 
 def test_moodboard_cree_avec_ses_images(monkeypatch):
@@ -651,3 +607,32 @@ def test_la_page_statistiques_s_affiche_et_l_avancement_est_dans_l_entete():
     assert any("Avancement" in texte.value for texte in organisateur.markdown)
     assert "Honoraires convenus (€)" in [champ.label for champ in organisateur.number_input]
     assert "statistiques" not in pages_du_menu(organisateur)
+
+
+def test_le_badge_messages_compte_comme_le_bandeau():
+    page, dossier_id = ecran_du_mariage(onglet="fiche")
+    page.run()
+    dossier = next(element for element in synthese()["a_faire"] if element["dossier_id"] == dossier_id)
+    total = sum(dossier[cle] for cle in ("a_preparer", "relances", "a_valider", "a_envoyer"))
+
+    assert not page.exception
+    assert total > 1
+    assert page.button(key="menu_messages").label.endswith(f"`{total}`")
+
+
+def test_choisir_un_dossier_dans_la_cloche_referme_la_liste():
+    page = nouvelle_page().run()
+    dossier = synthese()["a_faire"][0]
+    page.button(key=f"cloche_{dossier['dossier_id']}").click().run()
+
+    assert not page.exception
+    assert page.session_state["dossier_actif"] == dossier["dossier_id"]
+    assert page.session_state[CLE_CLOCHE] is False
+
+
+def test_les_budgets_des_statistiques_groupent_les_milliers():
+    page = nouvelle_page(onglet="statistiques").run()
+    budgets = list(page.dataframe[0].value["Budget prévu"])
+
+    assert not page.exception
+    assert all(budget.endswith(" €") and not re.search(r"\d{4}", budget) for budget in budgets)

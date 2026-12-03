@@ -1,4 +1,3 @@
-from pathlib import Path
 
 from config.evenements import CHAMPS_SPECIFIQUES, TYPES_EVENEMENT, champs_du_type, champs_masques, cle_type, libelle_evenement
 from donnees.dossiers import NOM_FICHE, creer, emplacement
@@ -11,13 +10,6 @@ def test_types_reconnus_depuis_un_texte_libre():
     assert cle_type("Anniversaire surprise 30 ans") == "anniversaire"
     assert cle_type("EVJF") == "autre"
     assert cle_type(None) == "autre"
-
-
-def test_chaque_type_d_evenement_a_son_image():
-    racine = Path(__file__).parent.parent
-
-    for cle in TYPES_EVENEMENT:
-        assert (racine / "static" / f"{cle}.jpg").is_file()
 
 
 def test_chaque_champ_d_un_type_est_decrit():

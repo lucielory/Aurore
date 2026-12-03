@@ -398,3 +398,11 @@ Remplace la palette noir et doré de `feature/refonte-design`, d'après une maqu
 - **Photos** : `static/`, servies par Streamlit sans mot de passe. Uniquement des images de décoration, jamais celles des clients.
 - **Non repris de la maquette** : « Paramètres » et le thème clair/sombre, qui n'existent pas dans l'application.
 - **Tests** : 283. Contraste WCAG AA toujours vérifié. Rendu contrôlé à 1280, 1440 et 1920 px.
+
+---
+
+## Nettoyage : deux espaces seulement
+
+- **Espace Prestataire retiré** : vue, accès privés, outils de l'IA et code propre (factures par prestataire, marque-places de l'imprimeur, frise mise en avant). Les prestataires restent gérés par l'organisateur (carnet, devis, messages).
+- **Connexion** : « Vous êtes : Organisateur / Client ». Le client tape le code d'accès créé dans la fiche ; le lien direct marche toujours. Les anciens liens prestataire sont ignorés.
+- **Code mort retiré** : page Achats jamais branchée, réglage WhatsApp sans fonction, constante inutilisée, photos de `static/` qui ne s'affichaient plus, styles orphelins.

@@ -2,7 +2,7 @@ import streamlit as st
 from groq import APIError
 
 from config.evenements import CHAMPS_ESSENTIELS, libelle_evenement
-from config.profils import ORGANISATEUR, PRESTATAIRE
+from config.profils import ORGANISATEUR
 from donnees.dossiers import libelle_court
 from llm.agent import PROFILS
 from metier.devis import date_lisible
@@ -10,12 +10,10 @@ from metier.messages import MODIFIABLES, detecter_messages
 from metier.statistiques import statistiques_du_client
 from textes import (
     ACCUEILS,
-    CHAMPS_DOSSIER_PRESTATAIRE,
     ERREUR_LIEN,
     LIBELLES_PROFIL,
     LIBELLES_SECTIONS,
     ONGLETS,
-    PAGES_GLOBALES,
     PAGES_SANS_DOSSIER,
     message_erreur,
     noms_courts,
@@ -51,24 +49,11 @@ from ui.inspiration import VueInspiration
 from ui.invites import VueInvites
 from ui.messages import VueMessages
 from ui.planning import VuePlanning
-from ui.prestataires import VueCarnetCommun, VuePrestataires
 from ui.statistiques import VueStatistiques
 from ui.vues_partagees import VuesPartagees
 
 
 class InterfaceUtilisateur(Vue):
-    def details_pour_prestataire(self, donnees):
-        masques = {
-            "allergies_interdits": "allergies",
-            "preferences_musicales": "musique",
-            "materiel_technique": "technique"
-        }
-        return {
-            cle: libelle for cle, libelle in details_dossier(donnees, prive=False).items()
-            if masques.get(cle, "toujours") in self.ctx.infos_utiles() | {"toujours"}
-        }
-
-
     def afficher_choix_dossier(self):
         identifiants = list(self.ctx.dossiers)
         ouverte = self.page_ouverte()
@@ -91,7 +76,7 @@ class InterfaceUtilisateur(Vue):
         if self.ctx.dossier_id:
             st.button(
                 "Fermer ce client", icon=":material/close:", type="tertiary", key="fermer_dossier",
-                on_click=fermer_dossier, args=(ouverte if ouverte in PAGES_GLOBALES else "accueil",)
+                on_click=fermer_dossier
             )
 
         if choix and choix != self.ctx.dossier_id:
@@ -109,13 +94,6 @@ class InterfaceUtilisateur(Vue):
             bind="query-params", required=True
         )
 
-        if self.ctx.profil == PRESTATAIRE and self.ctx.dossier_id and self.ctx.carnet.prestataires:
-            nom = st.selectbox(
-                "Prestataire", [prestataire["nom"] for prestataire in self.ctx.carnet.prestataires],
-                key="prestataire_actif", label_visibility="collapsed"
-            )
-            self.ctx.prestataire = self.ctx.carnet.trouver_par_nom(nom)
-
 
     def pages_du_menu(self):
         return pages_du_menu(self.ctx.profil, bool(self.ctx.dossier_id))
@@ -131,8 +109,10 @@ class InterfaceUtilisateur(Vue):
         if onglet != "messages" or not self.ctx.dossier_id:
             return ""
 
-        a_valider = len(self.ctx.messagerie.par_statut(*MODIFIABLES))
-        return f" `{a_valider}`" if a_valider else ""
+        # Le même total que le bandeau « Messages » : à préparer, à valider et validés à envoyer
+        dossier = next((element for element in self.ctx.synthese["a_faire"] if element["dossier_id"] == self.ctx.dossier_id), {})
+        total = sum(dossier.get(cle, 0) for cle in ("a_preparer", "relances", "a_valider", "a_envoyer"))
+        return f" `{total}`" if total else ""
 
 
     def afficher_navigation(self):
@@ -156,7 +136,10 @@ class InterfaceUtilisateur(Vue):
 
             nouveau = st.container(key="menu-nouveau")
 
-            if not self.ctx.acces.par_lien:
+            if self.ctx.acces.par_lien:
+                with st.container(key="menu-bas"):
+                    VueConnexion(self.ctx).afficher_deconnexion()
+            else:
                 with st.container(key="menu-bas"):
                     if nom_organisateur():
                         design.profil(nom_organisateur(), LIBELLES_PROFIL[ORGANISATEUR])
@@ -180,7 +163,7 @@ class InterfaceUtilisateur(Vue):
         invites = donnees["nombre_invites"]
         details = [date_lisible(donnees["date"]), libelle_evenement(donnees), donnees["lieu"], pluriel(invites, "invité") if invites else ""]
 
-        # L'avancement est un outil de pilotage de l'organisateur : ni le client ni le prestataire ne le voient
+        # L'avancement est un outil de pilotage de l'organisateur : le client ne le voit pas
         if profil == ORGANISATEUR:
             avancement = statistiques_du_client(self.ctx.dossier_id, self.ctx.annuaire)
             details.append(f"Avancement {avancement['avancement']} % · {avancement['etat'].lower()}")
@@ -189,17 +172,13 @@ class InterfaceUtilisateur(Vue):
         affichage = {**donnees, "type_evenement": libelle_evenement(donnees)}
 
         with st.expander("Récapitulatif du dossier"):
-            if profil == PRESTATAIRE:
-                design.afficher_html(
-                    details_dossier_html(affichage, CHAMPS_DOSSIER_PRESTATAIRE, self.details_pour_prestataire(donnees), DOSSIER_VIDE_PARTAGE)
-                )
-            else:
-                texte_vide = DOSSIER_VIDE if profil == ORGANISATEUR else DOSSIER_VIDE_PARTAGE
-                design.afficher_html(details_dossier_html(affichage, CHAMPS_ESSENTIELS, details_dossier(donnees), texte_vide))
-                nombre_echanges = len(donnees["historique"])
+            texte_vide = DOSSIER_VIDE if profil == ORGANISATEUR else DOSSIER_VIDE_PARTAGE
+            champs = details_dossier(donnees, prive=profil == ORGANISATEUR)
+            design.afficher_html(details_dossier_html(affichage, CHAMPS_ESSENTIELS, champs, texte_vide))
+            nombre_echanges = len(donnees["historique"])
 
-                if nombre_echanges:
-                    st.caption(f"{pluriel(nombre_echanges, 'échange')} dans l'historique")
+            if nombre_echanges:
+                st.caption(f"{pluriel(nombre_echanges, 'échange')} dans l'historique")
 
 
     def afficher_notification(self, suggestions):
@@ -266,7 +245,6 @@ class InterfaceUtilisateur(Vue):
         afficheurs = {
             "accueil": VueAccueil(self.ctx).afficher_tableau_de_bord,
             "liste_clients": VueClients(self.ctx).afficher_clients,
-            "prestataires": VueCarnetCommun(self.ctx).afficher_carnet,
             "statistiques": VueStatistiques(self.ctx).afficher_statistiques
         }
 
@@ -306,11 +284,6 @@ class InterfaceUtilisateur(Vue):
             self.ouvrir_dialogue_si_demande()
             return
 
-        if profil == PRESTATAIRE and not self.ctx.prestataire:
-            VueBarre(self.ctx).afficher()
-            design.vide("Ajoutez-en depuis l'espace Organisateur, onglet Prestataires.", "Aucun prestataire dans le carnet")
-            return
-
         self.ctx.preparer_conversation()
 
         page = st.container(key="page")
@@ -338,14 +311,10 @@ class InterfaceUtilisateur(Vue):
                 "recap": VuesPartagees(self.ctx).afficher_recap_client,
                 "budget_client": VuesPartagees(self.ctx).afficher_budget_client,
                 "invitations": VuesPartagees(self.ctx).afficher_invitations,
-                "agenda_prestataire": VuesPartagees(self.ctx).afficher_agenda_prestataire,
-                "devis_prestataire": lambda: VuesPartagees(self.ctx).afficher_devis_prestataire(profil),
                 "discussion": lambda: VueDiscussion(self.ctx).afficher_discussion(profil),
                 "a_envoyer": lambda: VueMessages(self.ctx).afficher_messages(suggestions),
                 "fiche": VueFiche(self.ctx).afficher_fiche_client,
-                "evenement": VuesPartagees(self.ctx).afficher_evenement,
                 "invites": VueInvites(self.ctx).afficher_invites,
-                "prestataires": VuePrestataires(self.ctx).afficher_prestataires,
                 "documents": VueDocuments(self.ctx).afficher_documents,
                 "budget": VueBudget(self.ctx).afficher_budget,
                 "devis": lambda: VueBudget(self.ctx).afficher_devis(profil),

@@ -46,11 +46,11 @@ Chaque décision : le problème, le choix, ce qu'il coûte. Le détail de chaque
 - **Alternative écartée** : héberger l'image chez un service tiers pour publier depuis un ordinateur local. Les photos des clients seraient parties chez un prestataire de plus.
 - **Coût** : il faut un compte Instagram professionnel, une application Meta et une application en ligne ; l'image est publique quelques secondes dans `static/publications/`. La police de la carte est celle livrée avec Streamlit (Source Serif, licence OFL) : si une mise à jour la déplace, la carte retombe sur la police de Pillow, sans accents. L'API réelle n'a pas été testée faute de compte : les tests simulent ses réponses.
 
-## 7. Mot de passe et liens privés
+## 7. Mot de passe, code et lien du client
 
-- **Choix** : scrypt et sel pour le mot de passe ; jeton aléatoire de 256 bits pour les liens, dont seule l'empreinte est stockée. La vue, le dossier et le prestataire viennent du lien enregistré, jamais de l'adresse.
-- **Alternative écartée** : des comptes pour chaque client et prestataire, trop lourds pour un usage ponctuel.
-- **Coût** : un lien transféré fonctionne pour qui le reçoit. Il expire et se révoque.
+- **Choix** : scrypt et sel pour le mot de passe. Pour le client, un jeton aléatoire de 256 bits (le lien) et un code de 10 caractères (environ 50 bits), dont seules les empreintes sont stockées ; les essais sont limités. Le dossier vient de l'accès enregistré, jamais de l'adresse.
+- **Alternative écartée** : un compte avec mot de passe pour chaque client, trop lourd pour un usage ponctuel. Un espace Prestataire a existé puis a été retiré : beaucoup de code et de risques de fuite pour peu d'usage, l'organisateur écrit aux prestataires depuis Messages. La page Prestataires (le carnet) a ensuite quitté le menu : les documents du dossier passent dans Budget & devis, et les conflits « réservé deux fois » mènent aux devis du dossier.
+- **Coût** : un code ou un lien transféré fonctionne pour qui le reçoit. Il expire et se révoque.
 
 ## 8. Données personnelles
 

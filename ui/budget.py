@@ -4,15 +4,14 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-from config.profils import ORGANISATEUR, PRESTATAIRE
-from donnees.dossiers import emplacement
-from metier.budget import POSTE_ORGANISATION, Budget
+from config.profils import ORGANISATEUR
+from metier.budget import POSTE_ORGANISATION
 from metier.devis import STATUTS_DEVIS, date_lisible, date_validite, generer_pdf, lignes_valides, totaux
 from metier.messages import EMETTEUR_AURORE, destinataire_clients, suggestion
 from metier.prestataires import meme_nom
 from textes import NOTES_DEVIS, echeance_texte, montant, noms_clients
-from ui import composants, design
-from ui.commun import COLONNES_DEVIS, CONFIG_COLONNES_DEVIS, FORMAT_DATE, lire_date, ouvrir_onglet
+from ui import design
+from ui.commun import COLONNES_DEVIS, CONFIG_COLONNES_DEVIS, FORMAT_DATE, lire_date
 from ui.contexte import Vue
 from ui.messages import VueMessages
 
@@ -176,7 +175,7 @@ class VueBudget(Vue):
                 with st.container(key=f"facture-{cle}-{index}-{numero}", horizontal=True, vertical_alignment="center"):
                     design.afficher_html(facture_html(facture))
 
-                    if not facture["payee"] and not lecture_seule and st.button("Marquer payée", key=f"{cle}_payee_{poste['nom']}_{facture['libelle']}"):
+                    if not facture["payee"] and not lecture_seule and st.button("Marquer payée", key=f"{cle}_payee_{poste['nom']}_{numero}"):
                         budget.marquer_payee(poste["nom"], facture["libelle"])
                         st.rerun()
 
@@ -226,19 +225,6 @@ class VueBudget(Vue):
                 if st.form_submit_button("Ajouter le poste", type="primary") and nom:
                     budget.ajouter_poste(nom, montant_prevu)
                     st.rerun()
-
-
-    def afficher_achats(self):
-        identifiant = self.ctx.prestataire["id"]
-        achats = composants.obtenir_persistant(
-            f"achats_{self.ctx.dossier_id}_{identifiant}", lambda: Budget(emplacement(self.ctx.dossier_id, f"achats_{identifiant}"))
-        )
-        st.caption("Vos achats pour cet événement (denrées, boissons, location…) et les factures de vos fournisseurs, avec leurs échéances.")
-        self.afficher_alertes_factures(achats, "achats")
-        self.afficher_budget_postes(
-            achats, None, "achats", "budgétés",
-            actions=lambda: self.afficher_budget_forms(achats, "achats", "viandes et poissons", "facture grossiste")
-        )
 
 
     def afficher_budget(self):
@@ -308,31 +294,22 @@ class VueBudget(Vue):
         return design.tag_html(f"Conflit : réservé deux fois le {date_lisible(jour)}", "attention", "warning")
 
 
-    def bouton_prestataires(self, cle):
-        st.button("Voir dans Prestataires", icon=":material/storefront:", key=f"conflit_{cle}", on_click=ouvrir_onglet, args=(ORGANISATEUR, "prestataires"))
-
-
     def afficher_devis_form(self, deja_des_devis):
-        if self.ctx.prestataire:
-            emetteurs = {self.ctx.prestataire["nom"]: self.ctx.prestataire}
-            cle_emetteur = f"devis_emetteur_{self.ctx.prestataire['id']}"
-        else:
-            emetteurs = {EMETTEUR_AURORE: None} | {prestataire["nom"]: prestataire for prestataire in self.ctx.carnet.prestataires}
-            cle_emetteur = CLE_EMETTEUR
+        emetteurs = {EMETTEUR_AURORE: None} | {prestataire["nom"]: prestataire for prestataire in self.ctx.carnet.prestataires}
 
-        if st.session_state.get(cle_emetteur) not in emetteurs:
-            st.session_state.pop(cle_emetteur, None)
+        if st.session_state.get(CLE_EMETTEUR) not in emetteurs:
+            st.session_state.pop(CLE_EMETTEUR, None)
 
         ouvertures = st.session_state.get(CLE_OUVERTURE_DEVIS, 0)
 
         with st.expander("Nouveau devis", icon=":material/add:", expanded=not deja_des_devis or bool(ouvertures), key=f"devis_nouveau_{ouvertures}"):
-            emetteur = st.selectbox("Émis par", list(emetteurs), disabled=bool(self.ctx.prestataire), key=cle_emetteur)
+            emetteur = st.selectbox("Émis par", list(emetteurs), key=CLE_EMETTEUR)
             prestataire = emetteurs[emetteur]
 
             if st.button("Proposer les lignes avec AURORE", icon=":material/auto_awesome:"):
                 categorie = prestataire["categorie"] if prestataire else "Organisation d'événements"
                 fiche = self.ctx.fiche_evenement
-                infos = self.ctx.infos_pour_destinataire(self.ctx.prestataire["id"]) if self.ctx.prestataire else fiche.infos_sans_historique()
+                infos = fiche.infos_sans_historique()
 
                 with st.spinner("AURORE prépare les lignes du devis…"):
                     suggestions = self.ctx.agent.suggerer_devis_lignes(emetteur, categorie, infos)
@@ -380,7 +357,7 @@ class VueBudget(Vue):
         )
 
 
-    def afficher_actions_devis(self, devis, montants, jour_conflit):
+    def afficher_actions_devis(self, devis, montants):
         numero = devis["numero"]
 
         if devis["statut"] != "Accepté" and st.button("Marquer comme signé", icon=":material/verified:", type="primary", key=f"signer_{numero}"):
@@ -391,9 +368,6 @@ class VueBudget(Vue):
             contexte = {**devis, "totaux": montants}
             destinataire = destinataire_clients(self.ctx.fiche_evenement.donnees)
             VueMessages(self.ctx).rediger(suggestion(f"envoi_devis_{numero}", "envoi_devis", destinataire, contexte))
-
-        if jour_conflit:
-            self.bouton_prestataires(numero)
 
         self.afficher_pdf_devis(devis)
 
@@ -423,8 +397,7 @@ class VueBudget(Vue):
                 STATUTS_DEVIS,
                 index=STATUTS_DEVIS.index(devis["statut"]),
                 key=f"statut_devis_{numero}_{devis['statut']}",
-                label_visibility="collapsed",
-                disabled=profil == PRESTATAIRE
+                label_visibility="collapsed"
             )
 
             if nouveau_statut != devis["statut"]:
@@ -433,7 +406,7 @@ class VueBudget(Vue):
 
             with st.container(key=f"devis-actions-{numero}", horizontal=True):
                 if profil == ORGANISATEUR:
-                    self.afficher_actions_devis(devis, montants, jour_conflit)
+                    self.afficher_actions_devis(devis, montants)
                 else:
                     self.afficher_pdf_devis(devis)
 
@@ -464,15 +437,8 @@ class VueBudget(Vue):
                         on_click=self.preparer_devis, args=(prestataire["nom"],)
                     )
 
-                    if jour_conflit:
-                        self.bouton_prestataires(f"attendu_{index}")
-
-
     def afficher_devis(self, profil):
-        devis_visibles = [
-            devis for devis in self.ctx.carnet_devis.devis
-            if not self.ctx.prestataire or meme_nom(devis["emetteur"], self.ctx.prestataire["nom"])
-        ]
+        devis_visibles = self.ctx.carnet_devis.devis
         conflits = self.conflits_du_dossier() if profil == ORGANISATEUR else {}
 
         if not devis_visibles:

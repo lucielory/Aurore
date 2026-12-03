@@ -1,13 +1,13 @@
 import json
 from datetime import datetime
 
-from config.profils import CLIENTS, ORGANISATEUR, PRESTATAIRE
+from config.profils import CLIENTS, ORGANISATEUR
 from llm import outlook
 from metier.devis import lignes_valides, totaux
 from metier.invites import GROUPES, REGIMES, STATUTS_INVITE, nouvel_invite
 from metier.messages import EMETTEUR_AURORE, NOMS_CLIENTS, TYPES_MESSAGE, destinataire_clients, destinataire_prestataire, suggestion
 from metier.prestataires import CATEGORIES, STATUTS, UNITES_TARIF, appliquer_statut, meme_nom, tarif_lisible
-from metier.rgpd import peut_recevoir_sante, recap_anonyme, recap_sans_sante
+from metier.rgpd import recap_anonyme, recap_sans_sante
 from textes import noms_clients
 
 
@@ -159,8 +159,7 @@ OUTILS_OUTLOOK = [
 OUTILS_LECTURE = ("consulter_", "chercher_", "outlook_agenda")
 
 OUTILS_PAR_ESPACE = {
-    CLIENTS: {"consulter_agenda", "consulter_budget", "consulter_invites", "consulter_deroule"},
-    PRESTATAIRE: {"consulter_agenda", "consulter_invites", "consulter_deroule"}
+    CLIENTS: {"consulter_agenda", "consulter_budget", "consulter_invites", "consulter_deroule"}
 }
 
 
@@ -189,7 +188,6 @@ class Outils:
         self.carnet_devis = carnet_devis
         self.avec_outlook = outlook.outlook_disponible()
         self.espace = ORGANISATEUR
-        self.prestataire = None
         self.nouveau_tour()
 
     def nouveau_tour(self):
@@ -197,12 +195,11 @@ class Outils:
         self.sources = []
         self.actions = []
 
-    def pour_espace(self, espace, prestataire=None):
+    def pour_espace(self, espace):
         self.espace = espace
-        self.prestataire = prestataire
 
     def schemas(self):
-        schemas = OUTILS + (OUTILS_OUTLOOK if self.avec_outlook and self.espace != PRESTATAIRE else [])
+        schemas = OUTILS + (OUTILS_OUTLOOK if self.avec_outlook else [])
         autorises = OUTILS_PAR_ESPACE.get(self.espace)
 
         return [schema for schema in schemas if self.est_permis(schema["function"]["name"], autorises)]
@@ -221,9 +218,6 @@ class Outils:
 
         arguments = {cle: valeur for cle, valeur in arguments.items() if valeur is not None}
 
-        if self.prestataire and nom in ("creer_rdv", "creer_devis"):
-            arguments["avec" if nom == "creer_rdv" else "emetteur"] = self.prestataire["nom"]
-
         try:
             resultat = getattr(self, nom)(**arguments)
         except Exception as erreur:
@@ -234,15 +228,8 @@ class Outils:
 
         return json.dumps(resultat, ensure_ascii=False, default=str)
 
-    def rdvs_visibles(self):
-        if not self.prestataire:
-            return self.agenda.rdvs
-
-        return [rdv for rdv in self.agenda.rdvs if meme_nom(rdv["avec"], self.prestataire["nom"])]
-
     def consulter_agenda(self, jours=30):
-        visibles = self.rdvs_visibles()
-        return [rdv for rdv in self.agenda.rdvs_proches(jours=jours) if rdv in visibles]
+        return self.agenda.rdvs_proches(jours=jours)
 
     def creer_rdv(self, titre, date_heure, duree_minutes=60, lieu="", avec=""):
         debut = lire_date_heure(date_heure).isoformat()
@@ -259,7 +246,7 @@ class Outils:
     def supprimer_rdv(self, titre, date_heure):
         debut = lire_date_heure(date_heure)
 
-        for rdv in self.rdvs_visibles():
+        for rdv in self.agenda.rdvs:
             if meme_nom(rdv["titre"], titre) and lire_date_heure(rdv["date_heure"]) == debut:
                 self.agenda.supprimer_rdv(rdv["titre"], rdv["date_heure"])
                 return {"statut": "rendez-vous supprimé", "titre": rdv["titre"]}
@@ -326,7 +313,7 @@ class Outils:
 
     def consulter_invites(self):
         recap = self.liste_invites.recap_traiteur()
-        sante = self.espace == ORGANISATEUR or peut_recevoir_sante(self.fiche_evenement.donnees, self.prestataire)
+        sante = self.espace == ORGANISATEUR
         recap = recap_anonyme(recap) if sante else recap_sans_sante(recap)
 
         return {"par_statut": dict(self.liste_invites.compter_par_statut()), **recap}

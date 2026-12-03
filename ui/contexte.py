@@ -2,7 +2,6 @@ from functools import cached_property
 
 import streamlit as st
 
-from config.profils import PRESTATAIRE
 from donnees.demo import actualiser_rdvs, demo_au_premier_lancement
 from donnees.dossiers import NOM_FICHE, NOM_SELECTION, chemin, emplacement, emplacement_agenda, emplacement_annuaire
 from donnees.dossiers import lister as lister_dossiers
@@ -25,9 +24,6 @@ from metier.messages import Messagerie
 from metier.prestataires import Annuaire, Carnet, appliquer_statut
 from metier.rgpd import peut_recevoir_sante
 from ui import composants
-from ui.commun import (
-    INFOS_PAR_CATEGORIE,
-)
 from ui.index_documents import ouvrir_rag
 
 
@@ -39,7 +35,6 @@ PREFIXES_DONNEES = (
 class Contexte:
     def __init__(self, acces):
         self.acces = acces
-        self.prestataire = None
         self.profil = None
         self.agent = None
         self.dossier_id = self.choisir_dossier()
@@ -56,7 +51,7 @@ class Contexte:
 
 
     def preparer_conversation(self):
-        self.outils.pour_espace(self.profil, self.prestataire)
+        self.outils.pour_espace(self.profil)
         self.agent = composants.obtenir_persistant(self.cle_conversation(self.profil), AgentConversation)
 
 
@@ -110,20 +105,7 @@ class Contexte:
 
 
     def cle_conversation(self, profil):
-        identifiant = self.prestataire["id"] if self.prestataire else ""
-        return f"conversation_{self.dossier_id}_{profil}_{identifiant}"
-
-
-    def infos_utiles(self):
-        if not self.prestataire:
-            return set()
-
-        utiles = set(INFOS_PAR_CATEGORIE.get(self.prestataire["categorie"], set()))
-
-        if not peut_recevoir_sante(self.fiche_evenement.donnees, self.prestataire) and utiles & {"allergies", "invites", "tables"}:
-            utiles = (utiles - {"allergies", "invites", "tables"}) | {"couverts"}
-
-        return utiles
+        return f"conversation_{self.dossier_id}_{profil}"
 
 
     def recharger_donnees(self):
@@ -142,17 +124,14 @@ class Contexte:
     def appliquer_lien(self):
         self.profil = self.acces.profil
 
-        if self.profil == PRESTATAIRE:
-            self.prestataire = self.carnet.trouver(self.acces.prestataire_id)
-
 
     def lien_perime(self):
-        return not self.dossier_id or (self.acces.profil == PRESTATAIRE and not self.carnet.trouver(self.acces.prestataire_id))
+        return not self.dossier_id
 
 
     def interroger_documents(self, question):
         if not self.documents.documents:
-            raise ValueError("Aucun document dans ce dossier. Ajoutez-en dans Prestataires › Documents.")
+            raise ValueError("Aucun document dans ce dossier. Ajoutez-en dans Budget & devis › Documents.")
 
         return ouvrir_rag().interroger(question, self.dossier_id)
 
@@ -178,9 +157,6 @@ class Contexte:
         return synthese()
 
 
-    def rdvs_visibles(self, rdvs):
-        visibles = self.outils.rdvs_visibles()
-        return [rdv for rdv in rdvs if rdv in visibles]
 
 
     def changer_statut_prestataire(self, prestataire, statut):
